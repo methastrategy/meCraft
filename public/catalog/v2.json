@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-28T15:14:38.047Z",
+  "generatedAt": "2026-11-29T03:25:34.305Z",
   "products": [
     {
       "id": "mecraft",
@@ -60,7 +60,7 @@
           "arch": "x64",
           "url": "https://github.com/methastrategy/meCraft/releases/download/1.0.12/mecraft.exe",
           "sizeBytes": 107545600,
-          "sha256": "9d036c4e99f5b69cab401191a2088e0c39dd59b75d12a2c4de8d196b3ae78fe9",
+          "sha256": "ff9de6639b87d4e405ce5f48b3027cc30482cdf67673fb1a4a63a4d90b33e40c",
           "launcherManaged": false
         },
         {

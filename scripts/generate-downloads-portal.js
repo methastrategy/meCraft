@@ -101,7 +101,7 @@ const html = String.raw`<!doctype html>
           <tbody>
             <tr style="border-bottom: 1px solid #212936;">
               <td style="padding: 8px; font-family: monospace; color: #f1e1b9;">mecraft.exe</td>
-              <td style="padding: 8px; font-family: monospace; color: #79c0ff;">9D036C4E99F5B69CAB401191A2088E0C39DD59B75D12A2C4DE8D196B3AE78FE9</td>
+              <td style="padding: 8px; font-family: monospace; color: #79c0ff;">FF9DE6639B87D4E405CE5F48B3027CC30482CDF67673FB1A4A63A4D90B33E40C</td>
               <td style="padding: 8px; color: #4ade80;">0/72 Clean (VirusTotal)</td>
             </tr>
           </tbody>
