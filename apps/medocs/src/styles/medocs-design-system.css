@@ -474,8 +474,8 @@ html, body {
   min-height: 32px;
   min-width: 32px;
   padding: 4px 8px;
-  background: var(--medoc-bg-card);
-  border: 1px solid var(--medoc-border);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: var(--medoc-radius-sm);
   color: var(--medoc-text-main);
   font-family: var(--medoc-font-sans);
@@ -488,7 +488,7 @@ html, body {
 
 .medoc-ribbon-btn-sm:hover {
   background: var(--medoc-bg-hover);
-  border-color: var(--medoc-border-strong);
+  border-color: var(--medoc-border);
 }
 
 .medoc-ribbon-btn-sm.active,
@@ -511,7 +511,7 @@ html, body {
 }
 
 #sel-font-family { width: 152px; }
-#sel-font-size { width: 112px; }
+#sel-font-size { width: 132px; }
 #sel-line-spacing { width: 98px; }
 
 #picker-text-color {
@@ -837,13 +837,56 @@ html, body {
 }
 
 .medoc-ruler-scale {
+  --medoc-ruler-margin: 96px;
   flex: none;
   width: 794px;
   height: 100%;
   position: relative;
-  background: var(--medoc-bg-card);
+  background-color: var(--medoc-bg-card);
+  background-image:
+    /* Major 1cm tick marks along bottom 6px */
+    repeating-linear-gradient(
+      to right,
+      rgba(100, 116, 139, 0.48) 0px,
+      rgba(100, 116, 139, 0.48) 1px,
+      transparent 1px,
+      transparent 37.8px
+    ),
+    /* Minor 0.5cm tick marks along bottom 3.5px */
+    repeating-linear-gradient(
+      to right,
+      rgba(148, 163, 184, 0.4) 0px,
+      rgba(148, 163, 184, 0.4) 1px,
+      transparent 1px,
+      transparent 18.9px
+    ),
+    /* Left & right shaded margin zones + margin guide hairlines */
+    linear-gradient(
+      to right,
+      rgba(203, 213, 225, 0.42) 0px,
+      rgba(203, 213, 225, 0.42) calc(var(--medoc-ruler-margin) - 1px),
+      rgba(13, 148, 136, 0.45) calc(var(--medoc-ruler-margin) - 1px),
+      rgba(13, 148, 136, 0.45) var(--medoc-ruler-margin),
+      transparent var(--medoc-ruler-margin),
+      transparent calc(100% - var(--medoc-ruler-margin)),
+      rgba(13, 148, 136, 0.45) calc(100% - var(--medoc-ruler-margin)),
+      rgba(13, 148, 136, 0.45) calc(100% - var(--medoc-ruler-margin) + 1px),
+      rgba(203, 213, 225, 0.42) calc(100% - var(--medoc-ruler-margin) + 1px),
+      rgba(203, 213, 225, 0.42) 100%
+    );
+  background-size: 100% 6px, 100% 3.5px, 100% 100%;
+  background-position: left bottom, left bottom, left top;
+  background-repeat: no-repeat;
   border-left: 1px solid var(--medoc-border);
   border-right: 1px solid var(--medoc-border);
+}
+
+.medoc-paper-canvas:has(.medoc-paper-sheet[data-margin="narrow"]) .medoc-ruler-scale {
+  --medoc-ruler-margin: 48px;
+}
+
+.medoc-paper-canvas:has(.medoc-paper-sheet[data-margin="wide"]) .medoc-ruler-scale {
+  --medoc-ruler-margin: 144px;
 }
 
 .medoc-paper-canvas:has(.medoc-paper-sheet[data-orientation="landscape"]) .medoc-ruler-bar {
@@ -852,8 +895,9 @@ html, body {
 
 .ruler-tick {
   position: absolute;
-  top: 4px;
+  top: 2px;
   font-size: 9.5px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--medoc-text-sub);
   transform: translateX(-50%);
