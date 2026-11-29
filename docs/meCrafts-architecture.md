@@ -73,7 +73,7 @@ flowchart LR
 
 ### ช่องทางเผยแพร่ตามแพลตฟอร์ม
 
-- **Windows:** คง `mecraft-hub.msi` เป็นตัวติดตั้งหลักของ meCraft รองรับ MSI/EXE รายแอปตามไฟล์ที่ปล่อยจริง เชื่อมกลไกติดตั้งและแจ้งอัปเดตเดิม ตรวจ payload ก่อนติดตั้งเสมอ
+- **Windows:** คง `meCraft_1.0.12_x64-setup.exe` (NSIS Installer) เป็นตัวติดตั้งทางการของ meCraft บน Windows (โดยใช้ `catalog/registry.json` เป็นแหล่งความจริงเดียว และคงไฟล์ `mecraft.exe` ไว้ใน Release สำหรับพกพา) รองรับการเปิด/ติดตั้งรายแอปตามไฟล์ที่ปล่อยจริง เชื่อมกลไกติดตั้งและแจ้งอัปเดตเดิม ตรวจ payload และ SHA-256 ก่อนติดตั้งเสมอ
 - **เว็บและหน้าจอโฮม:** เพิ่ม manifest ไอคอนและคู่มือเพิ่มจาก Safari ให้คลังเปิดเป็นเว็บแอปได้ ใช้แคชสำหรับหน้าและข้อมูลที่ตรวจแล้ว หากเว็บแอปใดต้องการไอคอนแยกให้เพิ่มจากหน้าของแอปนั้น ทดสอบลิงก์ดาวน์โหลดและเส้นทางเข้าบัญชีให้ใช้ข้อมูลสดตามที่ระบบต้องการ
 - **iOS:** ในไทยให้เริ่มจากเว็บแอป แล้วเพิ่ม App Store สำหรับแอปเนทีฟที่เผยแพร่จริง และ TestFlight สำหรับรุ่นทดสอบ การเพิ่มคลังบนหน้าจอโฮมไม่ได้ให้สิทธิ์ติดตั้ง IPA การแจกทางเลือกขึ้นกับภูมิภาคและการอนุมัติจาก Apple ตรวจเงื่อนไขล่าสุดก่อนเพิ่มช่องทาง [คู่มือเว็บแอป iPhone](https://support.apple.com/en-my/guide/iphone/iphea86e5236/27/ios/27) · [การแจกทางเลือกของ Apple](https://developer.apple.com/help/app-store-connect/managing-alternative-distribution/create-a-marketplace-app/)
 - **Android:** เพิ่ม Google Play เมื่อมีรุ่นจริง ใช้ APK เฉพาะเมื่อมีแพ็กเกจ release ที่ลงลายเซ็น มีแผนอัปเดตจากคีย์เดิม และตรวจข้อกำหนดการยืนยันผู้พัฒนาแล้ว ผู้ใช้เป็นผู้ยืนยันการติดตั้งเอง [คู่มือแจก APK](https://developer.android.com/distribute/marketing-tools/alternative-distribution?hl=en)
@@ -92,6 +92,12 @@ flowchart LR
 - ระบบติดตั้งที่ตรวจขนาดและ SHA-256 (`install_verified_medoc` ใน `apps/mecraft-launcher/src-tauri/src/medoc.rs`) รองรับเฉพาะ `medoc` ส่วนไบนารีอื่น (`mepdf.exe`, `mephoto.exe`, `meide.exe` ใน `v1.0.4`) ยังใช้ `download_and_install_app` ที่ไม่ตรวจ SHA-256 จึงกำหนด `launcherManaged: true` เฉพาะ `medoc` ใน `catalog/v2.json` และให้ตัวอื่นแสดงช่องทางเว็บ/ดาวน์โหลดตรงตามจริง
 - `SHOWCASE_APPS` เดิมกำหนดทุกแอปเป็น `active` ทั้งหมด ทั้งที่ 5 ตัว (`mecad`, `metexture`, `mematerial`, `meani`, `merea`) ยังเป็นโครงสร้างเบาและไม่มีแพ็กเกจ จึงแยกสถานะเป็น `active` / `preview` / `in-dev` ใน `catalog/registry.json` โดยรายการ `in-dev` ไม่มีช่องทางติดตั้ง
 - ไดรฟ์ `D:` มีพื้นที่ว่างเหลือ ~0.03 GB ทำให้ `npm run build:web` (15 workspaces) และ `cargo` บน `D:` ติด `ENOSPC`; แก้ทางปฏิบัติด้วยการ build `@mecraft/launcher` + `build-catalog.js` + `/apps/<id>/` และใช้ `CARGO_TARGET_DIR` บน `C:` สำหรับทดสอบ/build ฝั่ง Windows Preview
+
+**ข้อค้นพบและการปรับปรุงระบบ (29 พ.ย. 2026):**
+- **Monorepo & Vercel Deployment:** ย้ายการ Deploy เว็บไซต์หลักมายัง Monorepo `meCraft/` โดยตรงผ่าน `vercel.json` (`npm run build:web`) และยกเลิกรีโปแยก `mecrafts-website` อย่างเป็นทางการ โดยโฟลเดอร์แอประดับ HUB เป็น Junction ไปยัง `meCraft/apps/` และรีโปสตูดิโอบน GitHub 14 สตูดิโอเป็นสำเนาซิงก์ผ่าน `scripts/sync-app-repos.mjs`
+- **การแยกส่วนตรวจเอกสาร (verify-docs Isolation):** แยกข้อมูล mapping ไปยัง `scripts/app-repo-map.mjs` และครอบ `sync-app-repos.mjs` ด้วย `isDirectExecution` เพื่อให้ `scripts/verify-docs.js` รันการตรวจเอกสาร (`npm run check:docs`) ได้อย่างปลอดภัย 100% โดยไม่กระตุ้นการรัน Git subtree split หรือ `git push` ใด ๆ
+- **Single Source of Truth สำหรับ Windows Installer:** รวมศูนย์ตัวติดตั้ง Windows ให้มีตัวเลือกทางการตัวเดียวคือ `meCraft_1.0.12_x64-setup.exe` (NSIS Installer, 90.9 MB, SHA-256 `0f3b6ffdda050bf8ef498b89c964e59b8202623ca4f5112f8f21b269b38125a2`) ใน `catalog/registry.json` ช่องทาง `windows-exe`, หน้ารวมดาวน์โหลด `public/downloads.html` และปุ่ม CTA ทุกหน้า ส่วนไฟล์เดี่ยว `mecraft.exe` (Portable, 102.6 MB) ยังคงเก็บไว้ใน GitHub Release สำหรับรองรับการใช้งานเดิม
+- **การเปลี่ยนชื่อสตูดิโอ meDocs:** โฟลเดอร์สตูดิโอเอกสารถูกปรับชื่อเป็น `apps/medocs/` (เดิม `apps/medoc`) โดยคง alias `medoc` ในแค็ตตาล็อก v1 และ storage routes เพื่อความเข้ากันได้ย้อนหลัง 100%
 
 ## ลำดับแก้รุ่นทดสอบ
 
@@ -120,7 +126,7 @@ flowchart LR
 
 **เป้าหมาย:** ผู้ใช้เปิด สร้าง แก้ไข บันทึก และส่งเอกสาร `.docx` และ PDF ภาษาไทยได้จากหน้ากระดาษแบบเห็นผลทันที; `.md` เดิมยังเปิดและส่งออกได้ งานทั่วไปต้องทำได้โดยไม่ต้องเห็น Markdown syntax. Microsoft Word ใช้เป็นเกณฑ์ความคุ้นเคยของงาน ไม่คัดลอกชื่อ โลโก้ ไอคอน หรือหน้าตาเฉพาะของ Microsoft.
 
-**หลักฐานฐานปัจจุบัน:** `apps/medoc/src/components/WriterApp.ts` ใช้ `<textarea>` เขียน Markdown แยกจาก preview; `VaultManager.ts` เก็บเอกสารหลักใน `localStorage` และ `importFile()` อ่านทุกไฟล์เป็นข้อความ; `PdfExporter.ts` แปลงอักขระนอก WinAnsi เป็น `?` ก่อนวาดด้วย Helvetica. ดังนั้นตัวติดตั้งปัจจุบันยังไม่ใช่ตัวแก้เอกสาร Word และส่ง PDF ไทยอย่างถูกต้องไม่ได้ แม้ `apps/medoc/README.md` จะกล่าวถึง DOCX synchronization. ต้องแก้คำอธิบายผลิตภัณฑ์เมื่อทำรุ่นใหม่.
+**หลักฐานฐานปัจจุบัน:** `apps/medocs/src/components/WriterApp.ts` (เดิม `apps/medoc/`) ใช้ `<textarea>` เขียน Markdown แยกจาก preview; `VaultManager.ts` เก็บเอกสารหลักใน `localStorage` และ `importFile()` อ่านทุกไฟล์เป็นข้อความ; `PdfExporter.ts` แปลงอักขระนอก WinAnsi เป็น `?` ก่อนวาดด้วย Helvetica. ดังนั้นตัวติดตั้งปัจจุบันยังไม่ใช่ตัวแก้เอกสาร Word และส่ง PDF ไทยอย่างถูกต้องไม่ได้ แม้ `apps/medocs/README.md` จะกล่าวถึง DOCX synchronization. ต้องแก้คำอธิบายผลิตภัณฑ์เมื่อทำรุ่นใหม่.
 
 | ตัวเลือกที่ตรวจ | จุดแข็งที่ใช้ได้ | ข้อจำกัด/ภาระ | การตัดสิน |
 |---|---|---|---|
@@ -163,9 +169,9 @@ flowchart LR
 ##### เป้าหมายและหลักฐาน
 
 - กลุ่มหลักคือผู้เขียนเอกสารไทยในสำนักงาน นักศึกษา และผู้ใช้ DOCX ทั่วไป งานหลักคือเปิดงานเดิม สร้างเอกสาร จัดรูปแบบ บันทึก และตรวจ PDF โดยใช้คีย์บอร์ดหรือเมาส์ได้
-- หน้าเริ่มต้นปัจจุบันอยู่ใน `openStartHub()` ของ `apps/medoc/src/components/WriterApp.ts` และยังใช้โครงหน้าต่างย่อย ภาพจาก Windows แสดงรายการล่าสุดที่เลื่อนในกรอบซ้อนกับปุ่มปิดสองตำแหน่ง แก้ด้วยหน้าเริ่มต้นในพื้นที่หลักและใช้การเลื่อนเพียงชั้นเดียว
-- `createDocument()` ใน `apps/medoc/src/engines/VaultManager.ts` เติม `.md` ตามชื่อ และ `importFile()` กำหนดรูปแบบหลังสร้างรายการ จึงต้องให้ชนิดเอกสารเป็นข้อมูลตั้งแต่เริ่มสร้าง เพื่อให้ชื่อ ป้ายชนิด และผลบันทึกสอดคล้องกัน
-- การจัดวางปัจจุบันอยู่ใน `apps/medoc/src/styles/workspace.css` และ stylesheet เดิม ให้ย้ายกฎที่ซ้ำกันเฉพาะส่วนที่แตะมาไว้ด้วยกัน รักษา Tauri ตัวแก้เอกสาร และเอนจิน DOCX/PDF เดิม แล้วตรวจข้อจำกัดของไฟล์จริงก่อนตัดสินใจเพิ่มความสามารถของเอนจิน
+- หน้าเริ่มต้นปัจจุบันอยู่ใน `openStartHub()` ของ `apps/medocs/src/components/WriterApp.ts` (เดิม `apps/medoc/`) และยังใช้โครงหน้าต่างย่อย ภาพจาก Windows แสดงรายการล่าสุดที่เลื่อนในกรอบซ้อนกับปุ่มปิดสองตำแหน่ง แก้ด้วยหน้าเริ่มต้นในพื้นที่หลักและใช้การเลื่อนเพียงชั้นเดียว
+- `createDocument()` ใน `apps/medocs/src/engines/VaultManager.ts` เติม `.md` ตามชื่อ และ `importFile()` กำหนดรูปแบบหลังสร้างรายการ จึงต้องให้ชนิดเอกสารเป็นข้อมูลตั้งแต่เริ่มสร้าง เพื่อให้ชื่อ ป้ายชนิด และผลบันทึกสอดคล้องกัน
+- การจัดวางปัจจุบันอยู่ใน `apps/medocs/src/styles/workspace.css` และ stylesheet เดิม ให้ย้ายกฎที่ซ้ำกันเฉพาะส่วนที่แตะมาไว้ด้วยกัน รักษา Tauri ตัวแก้เอกสาร และเอนจิน DOCX/PDF เดิม แล้วตรวจข้อจำกัดของไฟล์จริงก่อนตัดสินใจเพิ่มความสามารถของเอนจิน
 
 ##### แผนผังการเดินทาง
 
