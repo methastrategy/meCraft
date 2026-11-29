@@ -173,8 +173,8 @@ Here is a test paragraph.
       expect(html).toContain('smartscreen-modal-overlay');
       expect(html).toContain('btn-open-smartscreen');
 
-      // 2. Standalone mecraft.exe direct download target
-      expect(html).toContain('mecraft.exe');
+      // 2. NSIS installer download target (primary Windows installer)
+      expect(html).toContain('meCraft_1.0.12_x64-setup.exe');
       expect(html).toContain('download-exe');
     });
   });

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10151f">
-  <meta name="description" content="ดาวน์โหลด meCraft สำหรับ Windows ผ่านไฟล์ .exe เดียว">
-  <title>ดาวน์โหลด meCraft สำหรับ Windows (.exe)</title>
+  <meta name="description" content="ดาวน์โหลดตัวติดตั้ง meCraft สำหรับ Windows 10/11 64-bit ตัวติดตั้งไฟล์เดียว (.exe Setup)">
+  <title>ดาวน์โหลดตัวติดตั้ง meCraft สำหรับ Windows (.exe Setup)</title>
   <style>
     :root { color-scheme: dark; font-family: Inter, "IBM Plex Sans Thai", "Segoe UI", sans-serif; background: #10151f; color: #f2f5fb; }
     * { box-sizing: border-box; }
@@ -46,35 +46,38 @@
 <body>
   <header><div class="wrap nav"><a class="brand" href="/"><b>✦</b> meCraft</a><a class="back" href="/">กลับหน้าแรก</a></div></header>
   <main class="wrap">
-    <span class="eyebrow">Windows download</span>
-    <h1>ดาวน์โหลด meCraft สำหรับ Windows</h1>
-    <p class="intro">ตัวโปรแกรม Windows ไฟล์เดียว (.exe) สำหรับ meCraft Launcher เมื่อเปิดโปรแกรมแล้ว คุณจะจัดการแอปที่พร้อมใช้งานจาก Library ได้ทันที</p>
+    <span class="eyebrow">Windows Installer</span>
+    <h1>ดาวน์โหลดตัวติดตั้ง meCraft สำหรับ Windows</h1>
+    <p class="intro">ตัวติดตั้ง Windows 64 บิต ไฟล์เดียว (.exe Setup) สำหรับ meCraft Suite เมื่อติดตั้งแล้ว คุณจะสามารถเข้าถึงและใช้งานทุกสตูดิโอได้อย่างสมบูรณ์แบบบนเครื่องของคุณ</p>
     <section class="product" aria-labelledby="product-title">
       <div class="product-info">
-        <h2 id="product-title">meCraft สำหรับ Windows (.exe)</h2>
-        <p>รองรับ Windows 10/11 แบบ 64 บิต เปิดใช้งานได้ทันทีแบบ Standalone ไม่ต้องติดตั้งตัวติดตั้งอื่นเพิ่มเติม</p>
-        <span class="filename">mecraft.exe</span>
-        <p id="release-status" class="status" role="status" aria-live="polite">กำลังตรวจสอบรุ่นที่เผยแพร่…</p>
-        <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-          <a id="download-exe" class="download" hidden>ดาวน์โหลด meCraft (.exe)</a>
-          <button type="button" id="btn-open-smartscreen" class="secondary" style="background: none; border: 1px solid #3b4656; border-radius: 8px; padding: 8px 14px; cursor: pointer; color: #b9d2ff;">🛡️ Windows SmartScreen Guide</button>
+        <h2 id="product-title">meCraft สำหรับ Windows (.exe Setup)</h2>
+        <p>รองรับ Windows 10/11 แบบ 64 บิต ติดตั้งครั้งเดียวพร้อมเข้าถึงทุกสตูดิโอแบบ In-Device Privacy 100%</p>
+        <span class="filename" id="release-filename">meCraft_1.0.12_x64-setup.exe</span>
+        <div class="status" id="release-status">พร้อมดาวน์โหลด · 1.0.12</div>
+        <div>
+          <a id="download-exe" class="download" href="https://github.com/methastrategy/meCraft/releases/download/1.0.12/meCraft_1.0.12_x64-setup.exe">ดาวน์โหลดตัวติดตั้ง Windows 64 บิต</a>
         </div>
-        <div style="margin-top: 10px;"><a class="secondary" href="https://github.com/methastrategy/meCraft/releases" target="_blank" rel="noopener noreferrer">ดูประวัติรุ่นบน GitHub ↗</a></div>
-        <p id="release-meta" class="meta"></p>
+        <div style="margin-top: 12px;">
+          <button type="button" id="btn-open-smartscreen" class="secondary" style="background: none; border: none; cursor: pointer; padding: 0; font-size: 14px; text-decoration: underline;">
+            ⓘ วิธีเปิดใช้งานหาก Windows SmartScreen แจ้งเตือน
+          </button>
+        </div>
+        <div class="meta" id="release-meta">90.9 MB · SHA-256 0f3b6ffdda050bf8ef498b89c964e59b8202623ca4f5112f8f21b269b38125a2</div>
       </div>
-      <div class="product-art" role="img" aria-label="ภาพประกอบ meCraft"></div>
+      <div class="product-art" aria-hidden="true"></div>
     </section>
-    <div class="steps" aria-label="วิธีเริ่มใช้งาน">
-      <div class="step"><strong>1. ดาวน์โหลด</strong><p>ใช้ปุ่มดาวน์โหลดเพื่อรับไฟล์ mecraft.exe รุ่นล่าสุด</p></div>
-      <div class="step"><strong>2. เปิดโปรแกรม</strong><p>ดับเบิลคลิกไฟล์ .exe เพื่อเปิด meCraft ทำงานได้ทันที</p></div>
-      <div class="step"><strong>3. เปิด Library</strong><p>เลือกดูแอปใน meCraft และเปิดใช้งานสตูดิโอที่พร้อมใช้งาน</p></div>
-    </div>
+    <section class="steps" aria-label="ขั้นตอนการติดตั้ง">
+      <div class="step"><strong>1. ดาวน์โหลด</strong><p>ใช้ปุ่มดาวน์โหลดเพื่อรับไฟล์ตัวติดตั้ง meCraft_1.0.12_x64-setup.exe รุ่นทางการที่ผ่านการตรวจ SHA-256</p></div>
+      <div class="step"><strong>2. ติดตั้ง</strong><p>เปิดไฟล์เพื่อเริ่มการติดตั้งลงเครื่อง (เลือกติดตั้งสำหรับผู้ใช้ปัจจุบันได้โดยไม่ต้องใช้สิทธิ์แอดมิน)</p></div>
+      <div class="step"><strong>3. เปิดใช้งาน</strong><p>เปิด meCraft จาก Start Menu หรือ Desktop Shortcut เพื่อเริ่มสร้างสรรค์งานแบบออฟไลน์ 100%</p></div>
+    </section>
 
-    <!-- Windows SmartScreen Modal Overlay -->
-    <div class="smartscreen-modal-overlay" id="smartscreen-modal-overlay" role="dialog" aria-modal="true" style="display: none; position: fixed; inset: 0; z-index: 1000; align-items: center; justify-content: center; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px);">
-      <div style="max-width: 540px; width: 90%; background: #1b2330; border: 1px solid #3b4656; border-radius: 14px; padding: 24px; color: #f2f5fb;">
+    <!-- Modal คำแนะนำ Windows SmartScreen -->
+    <div id="smartscreen-modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px); z-index: 1000; align-items: center; justify-content: center; padding: 20px;">
+      <div style="background: #1b2330; border: 1px solid #3b4656; border-radius: 14px; max-width: 500px; width: 100%; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.5);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-          <h3 style="margin: 0; font-size: 18px;">🛡️ Windows SmartScreen Guidance</h3>
+          <h3 style="margin: 0; font-size: 18px; color: #f1e1b9;">คำแนะนำ Windows SmartScreen</h3>
           <button type="button" id="btn-close-smartscreen" style="background: none; border: none; color: #abb9ca; font-size: 20px; cursor: pointer;">✕</button>
         </div>
         <p style="font-size: 14px; color: #c9d2df; line-height: 1.6;">
@@ -90,54 +93,49 @@
       </div>
     </div>
   </main>
-  <footer><div class="wrap">meCraft · Windows Executable (.exe)</div></footer>
+  <footer><div class="wrap">meCraft · Official Windows Installer</div></footer>
   <script>
     const status = document.getElementById('release-status');
     const button = document.getElementById('download-exe');
     const meta = document.getElementById('release-meta');
+    const filenameEl = document.getElementById('release-filename');
     const smModal = document.getElementById('smartscreen-modal-overlay');
     const btnOpenSm = document.getElementById('btn-open-smartscreen');
     const btnCloseSm = document.getElementById('btn-close-smartscreen');
     if (btnOpenSm && smModal) btnOpenSm.onclick = () => { smModal.style.display = 'flex'; };
     if (btnCloseSm && smModal) btnCloseSm.onclick = () => { smModal.style.display = 'none'; };
     if (smModal) smModal.onclick = (e) => { if (e.target === smModal) smModal.style.display = 'none'; };
-    const releasesUrl = 'https://api.github.com/repos/methastrategy/meCraft/releases?per_page=30';
-    const targetNames = ['mecraft.exe', 'mecraft-launcher.exe', 'mecraft.exe', 'mecraft-hub.msi'];
+
+    // Verified catalog fallback and runtime synchronization
+    const catalogUrl = '/catalog/v2.json';
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    fetch(releasesUrl, { headers: { Accept: 'application/vnd.github+json' }, signal: controller.signal })
-      .then(response => {
-        if (!response.ok) throw new Error('GitHub release lookup failed');
-        return response.json();
+    const timer = setTimeout(() => controller.abort(), 6000);
+
+    fetch(catalogUrl, { signal: controller.signal })
+      .then(res => {
+        if (!res.ok) throw new Error('Catalog lookup failed');
+        return res.json();
       })
-      .then(releases => {
-        if (!Array.isArray(releases)) throw new Error('Invalid release response');
-        let found = null;
-        for (const name of targetNames) {
-          found = releases.filter(release => !release.draft && !release.prerelease)
-            .map(release => ({ release, asset: (release.assets || []).find(asset => asset.name === name) }))
-            .find(item => item.asset);
-          if (found) break;
+      .then(catalog => {
+        const prod = (catalog.products || []).find(p => p.id === 'mecraft');
+        const win = (prod?.channels || []).find(c => c.platform === 'windows');
+        if (win && win.url) {
+          const url = new URL(win.url);
+          if (url.hostname === 'github.com' && /^\/methastrategy\/meCraft\/releases\/download\/[^/]+\/[^/]+\.(exe|msi)$/.test(url.pathname)) {
+            button.href = url.href;
+            button.textContent = 'ดาวน์โหลดตัวติดตั้ง Windows 64 บิต';
+            const fName = url.pathname.split('/').pop() || 'meCraft-setup.exe';
+            if (filenameEl) filenameEl.textContent = fName;
+            status.textContent = 'พร้อมดาวน์โหลด · ' + (win.version || '1.0.12');
+            const sMb = typeof win.sizeBytes === 'number' ? (win.sizeBytes / 1048576).toFixed(1) + ' MB' : '90.9 MB';
+            const dG = win.sha256 ? ' · SHA-256 ' + win.sha256 : '';
+            meta.textContent = sMb + dG;
+          }
         }
-        if (!found) {
-          status.textContent = 'โปรแกรม (.exe) รุ่นเผยแพร่ยังไม่พร้อมดาวน์โหลด กรุณากลับมาตรวจอีกครั้ง';
-          return;
-        }
-        const url = new URL(found.asset.browser_download_url);
-        if (url.hostname !== 'github.com' || !/^\/methastrategy\/meCraft\/releases\/download\/[^/]+\/[^/]+\.(exe|msi)$/.test(url.pathname)) {
-          throw new Error('Unexpected download address');
-        }
-        button.href = url.href;
-        button.hidden = false;
-        button.textContent = 'ดาวน์โหลด ' + found.asset.name;
-        status.textContent = 'พร้อมดาวน์โหลด · ' + found.release.tag_name;
-        const size = typeof found.asset.size === 'number' ? (found.asset.size / 1048576).toFixed(1) + ' MB' : '';
-        const digest = /^sha256:[0-9a-f]{64}$/i.test(found.asset.digest || '') ? ' · SHA-256 ' + found.asset.digest.slice(7) : '';
-        meta.textContent = size + digest;
       })
       .catch(() => {
-        status.dataset.kind = 'error';
-        status.textContent = 'ตรวจสอบรุ่นล่าสุดไม่ได้ในขณะนี้ กรุณาลองใหม่ภายหลัง';
+        // Static pre-rendered fallback remains fully active and clickable
+        status.textContent = 'พร้อมดาวน์โหลด · 1.0.12';
       })
       .finally(() => clearTimeout(timer));
   </script>

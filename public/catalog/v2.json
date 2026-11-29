@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-29T06:58:40.555Z",
+  "generatedAt": "2026-11-29T07:37:43.826Z",
   "products": [
     {
       "id": "mecraft",
@@ -35,13 +35,13 @@
       ],
       "specs": {
         "en": [
-          "Single mecraft.exe Windows 10/11 64-bit Executable",
+          "Single meCraft_1.0.12_x64-setup.exe Windows 10/11 64-bit Installer",
           "SHA-256 & Size Verification for Managed Packages",
           "Offline-Capable Local Library & Launch",
           "Shared Catalog v2 Across Web & Windows"
         ],
         "th": [
-          "ตัวโปรแกรม Windows 10/11 64-bit ไฟล์เดียว mecraft.exe",
+          "ตัวติดตั้ง Windows 10/11 64-bit ไฟล์เดียว meCraft_1.0.12_x64-setup.exe",
           "ตรวจขนาดไฟล์และ SHA-256 ก่อนติดตั้งแอปในเครื่อง",
           "เปิดแอปที่ติดตั้งไว้ได้แม้ไม่มีอินเทอร์เน็ต",
           "ใช้แค็ตตาล็อกกลาง v2 ร่วมกันระหว่างเว็บและ Windows"
@@ -58,9 +58,9 @@
           "version": "1.0.12",
           "releaseTag": "1.0.12",
           "arch": "x64",
-          "url": "https://github.com/methastrategy/meCraft/releases/download/1.0.12/mecraft.exe",
-          "sizeBytes": 107545600,
-          "sha256": "ff9de6639b87d4e405ce5f48b3027cc30482cdf67673fb1a4a63a4d90b33e40c",
+          "url": "https://github.com/methastrategy/meCraft/releases/download/1.0.12/meCraft_1.0.12_x64-setup.exe",
+          "sizeBytes": 95359872,
+          "sha256": "0f3b6ffdda050bf8ef498b89c964e59b8202623ca4f5112f8f21b269b38125a2",
           "launcherManaged": false
         },
         {

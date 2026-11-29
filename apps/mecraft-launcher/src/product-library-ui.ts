@@ -228,7 +228,7 @@ export function renderCatalogProductCard(
           </a>
           ${winChannel && product.status !== 'in-dev' ? `
             <a href="${esc(product.id === 'mecraft' ? '/downloads/' : winChannel.url)}" class="shared-btn-primary">
-              ${th ? 'ดาวน์โหลด' : 'Download'}
+              ${product.id === 'mecraft' ? (th ? 'ดาวน์โหลดตัวติดตั้ง Windows 64 บิต' : 'Download Windows 64-bit Installer') : (th ? 'ดาวน์โหลด' : 'Download')}
             </a>
           ` : ''}
         `}
@@ -262,7 +262,7 @@ export function renderProductDetailView(
   const renderChannelCard = (ch: CatalogChannel, isRecommended: boolean) => {
     const isDirect = ch.type === 'windows-msi' || ch.type === 'windows-exe' || ch.type === 'android-apk';
     const isWeb = ch.type === 'web-app';
-    const downloadHref = product.id === 'mecraft' && ch.type === 'windows-msi' ? '/downloads/' : ch.url;
+    const downloadHref = product.id === 'mecraft' ? '/downloads/' : ch.url;
 
     return `
       <div class="detail-channel-card ${isRecommended ? 'is-recommended' : ''}">
@@ -315,7 +315,7 @@ export function renderProductDetailView(
             ` : ''}
           ` : `
             <a href="${esc(downloadHref)}" class="shared-btn-primary" ${downloadHref.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : ''}>
-              ${isDirect ? (th ? 'ดาวน์โหลด' : 'Download') : (th ? 'เปิดช่องทาง' : 'Open Channel')}
+              ${isDirect ? (product.id === 'mecraft' ? (th ? 'ดาวน์โหลดตัวติดตั้ง Windows 64 บิต' : 'Download Windows 64-bit Installer') : (th ? 'ดาวน์โหลด' : 'Download')) : (th ? 'เปิดช่องทาง' : 'Open Channel')}
             </a>
           `}
         </div>
