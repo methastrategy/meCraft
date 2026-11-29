@@ -3,7 +3,7 @@
   "installCommand": "npm install --ignore-scripts",
   "buildCommand": "node scripts/build-web.js",
   "outputDirectory": "dist",
-  "ignoreCommand": "git rev-parse --verify HEAD^ >/dev/null 2>&1 && git diff --quiet HEAD^ HEAD -- 'apps/*/src' 'apps/*/public' 'apps/*/index.html' 'apps/*/package.json' 'apps/*/tsconfig.json' 'apps/*/vite.config.ts' packages/ public/ catalog/ scripts/build-web.js scripts/build-catalog.js scripts/generate-downloads-portal.js package.json vercel.json",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- apps/ packages/ public/ catalog/ scripts/build-web.js scripts/build-catalog.js scripts/generate-downloads-portal.js package.json vercel.json",
   "cleanUrls": true,
   "redirects": [
     { "source": "/mepdf", "destination": "/mepdf/", "permanent": true },
