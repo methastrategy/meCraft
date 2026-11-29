@@ -2,13 +2,13 @@
   "version": "1.0.13",
   "channel": "stable",
   "notes": "meCraft 1.0.13 - Official release with unified Windows installer and Google PKCE authentication.",
-  "pub_date": "2026-11-29T11:08:10.560Z",
+  "pub_date": "2026-11-29T11:28:14.397Z",
   "platforms": {
     "windows-x86_64": {
       "url": "https://github.com/methastrategy/meCraft/releases/download/1.0.13/meCraft_1.0.13_x64-setup.exe",
       "signature": "",
-      "size": 96097475,
-      "sha256": "c2b398f134f7ee2a5d4582ff5f925483660f0861dcaa24c8ef6d7baf3302b7f3",
+      "size": 96104095,
+      "sha256": "ba19fda74f8c978abd6a04b868aac4a0b1cc79622a109d191fbc668e1fe52a32",
       "publisher_thumbprint": "0000000000000000000000000000000000000000"
     }
   }

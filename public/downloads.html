@@ -63,7 +63,7 @@
             ⓘ วิธีเปิดใช้งานหาก Windows SmartScreen แจ้งเตือน
           </button>
         </div>
-        <div class="meta" id="release-meta">91.6 MB · SHA-256 c2b398f134f7ee2a5d4582ff5f925483660f0861dcaa24c8ef6d7baf3302b7f3</div>
+        <div class="meta" id="release-meta">91.7 MB · SHA-256 ba19fda74f8c978abd6a04b868aac4a0b1cc79622a109d191fbc668e1fe52a32</div>
       </div>
       <div class="product-art" aria-hidden="true"></div>
     </section>
@@ -127,7 +127,7 @@
             const fName = url.pathname.split('/').pop() || 'meCraft-setup.exe';
             if (filenameEl) filenameEl.textContent = fName;
             status.textContent = 'พร้อมดาวน์โหลด · ' + (win.version || '1.0.13');
-            const sMb = typeof win.sizeBytes === 'number' ? (win.sizeBytes / 1048576).toFixed(1) + ' MB' : '91.6 MB';
+            const sMb = typeof win.sizeBytes === 'number' ? (win.sizeBytes / 1048576).toFixed(1) + ' MB' : '91.7 MB';
             const dG = win.sha256 ? ' · SHA-256 ' + win.sha256 : '';
             meta.textContent = sMb + dG;
           }
