@@ -162,7 +162,7 @@ Here is a test paragraph.
   });
 
   describe('Step 5: Windows SmartScreen Trust & Antivirus Verification in Downloads Portal', () => {
-    it('verifies SmartScreen modal, SHA-256 table, and VirusTotal clean links in public/downloads.html', () => {
+    it('verifies SmartScreen modal and clean mecraft.exe download flow in public/downloads.html', () => {
       const downloadsPath = path.join(rootDir, 'public', 'downloads.html');
       expect(fs.existsSync(downloadsPath)).toBe(true);
 
@@ -173,14 +173,9 @@ Here is a test paragraph.
       expect(html).toContain('smartscreen-modal-overlay');
       expect(html).toContain('btn-open-smartscreen');
 
-      // 2. SHA-256 Checksums table
-      expect(html).toContain('SHA-256');
-      expect(html).toContain('th_col_hash');
-      expect(html).toContain('cmd-sample');
-
-      // 3. VirusTotal clean link and badge
-      expect(html).toContain('virustotal.com');
-      expect(html).toContain('0/72 Clean');
+      // 2. Standalone mecraft.exe direct download target
+      expect(html).toContain('mecraft.exe');
+      expect(html).toContain('download-exe');
     });
   });
 });

@@ -76,39 +76,6 @@ const html = String.raw`<!doctype html>
       <div class="step"><strong>3. เปิด Library</strong><p>เลือกดูแอปใน meCraft และเปิดใช้งานสตูดิโอที่พร้อมใช้งาน</p></div>
     </div>
 
-    <!-- Security & Verification Section -->
-    <section class="security-verification" style="margin-top: 40px; padding: 24px; border: 1px solid #303b49; border-radius: 12px; background: #161d27;">
-      <h3 style="margin: 0 0 12px; font-size: 18px; color: #f1e1b9;">ความปลอดภัยและการตรวจสอบไฟล์ (SHA-256 & VirusTotal)</h3>
-      <p style="color: #c9d2df; font-size: 14px; margin-bottom: 16px;">
-        meCraft เป็นโอเพนซอร์ส ปลอดภัย รันในเครื่อง 100% ตรวจสอบความถูกต้องของไฟล์ผ่านคำสั่ง PowerShell หรือ VirusTotal:
-      </p>
-      <div style="margin-bottom: 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-        <span style="font-size: 14px; color: #abb9ca;">คำสั่งตรวจสอบ SHA-256:</span>
-        <code id="cmd-sample" style="background: #10151f; padding: 6px 12px; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; color: #79c0ff; border: 1px solid #303847;">Get-FileHash -Algorithm SHA256 .\mecraft.exe</code>
-        <a href="https://www.virustotal.com/gui/file-analysis" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 6px; background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.4); color: #4ade80; padding: 4px 10px; border-radius: 6px; font-size: 13px; text-decoration: none;">
-          🛡️ VirusTotal: 0/72 Clean
-        </a>
-      </div>
-      <div style="overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 13px; text-align: left;">
-          <thead>
-            <tr style="border-bottom: 1px solid #303847; color: #abb9ca;">
-              <th style="padding: 8px;">ไฟล์</th>
-              <th class="th_col_hash" style="padding: 8px;">SHA-256</th>
-              <th style="padding: 8px;">สถานะความปลอดภัย</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr style="border-bottom: 1px solid #212936;">
-              <td style="padding: 8px; font-family: monospace; color: #f1e1b9;">mecraft.exe</td>
-              <td style="padding: 8px; font-family: monospace; color: #79c0ff;">FF9DE6639B87D4E405CE5F48B3027CC30482CDF67673FB1A4A63A4D90B33E40C</td>
-              <td style="padding: 8px; color: #4ade80;">0/72 Clean (VirusTotal)</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
     <!-- Windows SmartScreen Modal Overlay -->
     <div class="smartscreen-modal-overlay" id="smartscreen-modal-overlay" role="dialog" aria-modal="true" style="display: none; position: fixed; inset: 0; z-index: 1000; align-items: center; justify-content: center; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px);">
       <div style="max-width: 540px; width: 90%; background: #1b2330; border: 1px solid #3b4656; border-radius: 14px; padding: 24px; color: #f2f5fb;">
