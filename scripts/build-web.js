@@ -13,6 +13,10 @@ console.log('[build-web] Starting unified meCraft multi-app web build...');
 console.log('[build-web] Validating and building catalog/v2.json and catalog/v1.json...');
 execSync('node scripts/build-catalog.js', { cwd: rootDir, stdio: 'inherit' });
 
+// 0.1 Prepare launcher auto-updater feed
+console.log('[build-web] Ensuring launcher auto-updater feed...');
+execSync('node scripts/generate-launcher-update-manifest.mjs', { cwd: rootDir, stdio: 'inherit' });
+
 // 1. Run workspace builds
 console.log('[build-web] Building all workspaces with npm run build:all...');
 execSync('npm run build:all', { cwd: rootDir, stdio: 'inherit' });
@@ -189,6 +193,7 @@ console.log(`  - /           -> Launcher Web Hub (${fs.existsSync(path.join(dist
 console.log(`  - /auth/      -> Auth Relay (${fs.existsSync(path.join(distDir, 'auth/index.html')) ? 'OK' : 'MISSING'})`);
 console.log(`  - /desktop-auth/ -> Desktop PKCE Relay (${fs.existsSync(path.join(distDir, 'desktop-auth/index.html')) ? 'OK' : 'MISSING'})`);
 console.log(`  - /downloads/ -> Downloads Hub (${fs.existsSync(path.join(distDir, 'downloads/index.html')) ? 'OK' : 'MISSING'})`);
+console.log(`  - /updates/launcher/stable.json -> Launcher Auto-Updater Feed (${fs.existsSync(path.join(distDir, 'updates/launcher/stable.json')) ? 'OK' : 'MISSING'})`);
 console.log(`  - /mepdf/     -> mePDF Studio (${fs.existsSync(path.join(distDir, 'mepdf/index.html')) ? 'OK' : 'MISSING'})`);
 console.log(`  - /mephoto/ -> mePhoto Studio (${fs.existsSync(path.join(distDir, 'mephoto/index.html')) ? 'OK' : 'MISSING'})`);
 console.log(`  - /medrop/  -> meDrop Radial Converter (${fs.existsSync(path.join(distDir, 'medrop/index.html')) ? 'OK' : 'MISSING'})`);

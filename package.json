@@ -30,6 +30,7 @@
     "desktop:vector": "npm run desktop:dev --workspace=@mecraft/mevector",
     "build": "node scripts/build-web.js",
     "build:catalog": "node scripts/build-catalog.js",
+    "build:updater-feed": "node scripts/generate-launcher-update-manifest.mjs",
     "build:web": "node scripts/build-web.js",
     "build:all": "npm run build --workspaces --if-present",
     "generate:bitmaps": "node scripts/generate-installer-bitmaps.js",

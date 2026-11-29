@@ -3,7 +3,7 @@
   "installCommand": "npm install --ignore-scripts",
   "buildCommand": "node scripts/build-web.js",
   "outputDirectory": "dist",
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- apps/ packages/ public/ catalog/ scripts/build-web.js scripts/build-catalog.js scripts/generate-downloads-portal.js package.json vercel.json",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- apps/ packages/ public/ catalog/ scripts/build-web.js scripts/build-catalog.js scripts/generate-downloads-portal.js scripts/generate-launcher-update-manifest.mjs package.json vercel.json",
   "cleanUrls": true,
   "redirects": [
     { "source": "/mepdf", "destination": "/mepdf/", "permanent": true },
@@ -38,6 +38,13 @@
     { "source": "/apps/(.*)", "destination": "/index.html" }
   ],
   "headers": [
+    {
+      "source": "/updates/launcher/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cache-Control", "value": "public, max-age=60" }
+      ]
+    },
     {
       "source": "/catalog/v1.json",
       "headers": [

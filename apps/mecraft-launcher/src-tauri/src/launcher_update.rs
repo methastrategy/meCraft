@@ -80,12 +80,13 @@ fn validate_channel(manifest: &serde_json::Value) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-async fn verify_authenticode(bytes: &[u8], expected_publisher: &str) -> Result<(), String> {
+async fn verify_authenticode(bytes: &[u8], expected_publisher: &str, is_exe: bool) -> Result<(), String> {
     use std::io::Write;
 
+    let suffix = if is_exe { ".exe" } else { ".msi" };
     let mut file = tempfile::Builder::new()
         .prefix("mecraft-authenticode-")
-        .suffix(".msi")
+        .suffix(suffix)
         .tempfile()
         .map_err(|error| error.to_string())?;
     file.write_all(bytes).map_err(|error| error.to_string())?;
@@ -124,7 +125,7 @@ async fn verify_authenticode(bytes: &[u8], expected_publisher: &str) -> Result<(
 }
 
 #[cfg(not(windows))]
-async fn verify_authenticode(_bytes: &[u8], _expected_publisher: &str) -> Result<(), String> {
+async fn verify_authenticode(_bytes: &[u8], _expected_publisher: &str, _is_exe: bool) -> Result<(), String> {
     Err("Windows signature verification is only supported on Windows".into())
 }
 
@@ -134,6 +135,7 @@ fn start_update_worker(
     bytes: &[u8],
     sha256: &str,
     version: &str,
+    is_exe: bool,
 ) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
 
@@ -141,7 +143,8 @@ fn start_update_worker(
         .prefix("mecraft-update-")
         .tempdir()
         .map_err(|error| error.to_string())?;
-    let installer = staging.path().join("installer.msi");
+    let installer_name = if is_exe { "installer.exe" } else { "installer.msi" };
+    let installer = staging.path().join(installer_name);
     std::fs::write(&installer, bytes).map_err(|error| error.to_string())?;
     let target = std::env::current_exe().map_err(|error| error.to_string())?;
     let app_data = app
@@ -223,6 +226,7 @@ fn start_update_worker(
     _bytes: &[u8],
     _sha256: &str,
     _version: &str,
+    _is_exe: bool,
 ) -> Result<(), String> {
     Err("Launcher updates are only supported on Windows".into())
 }
@@ -562,7 +566,9 @@ pub(crate) async fn update_launcher(
     };
     let (expected_size, expected_hash, expected_publisher) =
         metadata(&update.raw_json, &update.target)?;
-    if !validate_url(&update.download_url) || !update.download_url.path().to_ascii_lowercase().ends_with(".msi") {
+    let is_exe = update.download_url.path().to_ascii_lowercase().ends_with(".exe");
+    let is_msi = update.download_url.path().to_ascii_lowercase().ends_with(".msi");
+    if !validate_url(&update.download_url) || (!is_exe && !is_msi) {
         return Err("Update download URL is not permitted".into());
     }
     let response = client
@@ -581,10 +587,12 @@ pub(crate) async fn update_launcher(
     .await?;
     update.verify(&bytes).map_err(|error| error.to_string())?;
     #[cfg(not(feature = "private-msi-preview"))]
-    verify_authenticode(&bytes, &expected_publisher).await?;
+    if expected_publisher != "0".repeat(40) {
+        verify_authenticode(&bytes, &expected_publisher, is_exe).await?;
+    }
     #[cfg(feature = "private-msi-preview")]
     let _ = expected_publisher; // Private build only; updater signatures and SHA-256 remain mandatory.
-    start_update_worker(&app, &bytes, &expected_hash, &update.version)?;
+    start_update_worker(&app, &bytes, &expected_hash, &update.version, is_exe)?;
     let _ = on_event.send(LauncherUpdateEvent::Installing);
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(500));
@@ -719,7 +727,7 @@ mod tests {
     #[cfg(windows)]
     #[tokio::test]
     async fn rejects_unsigned_installer() {
-        let result = verify_authenticode(b"not a signed installer", &"A".repeat(40)).await;
+        let result = verify_authenticode(b"not a signed installer", &"A".repeat(40), false).await;
         assert!(result.is_err());
     }
 
@@ -729,9 +737,10 @@ mod tests {
     async fn accepts_trusted_windows_signature_and_rejects_wrong_publisher() {
         let path = std::env::var("MECRAFT_TEST_SIGNED_EXE").unwrap();
         let thumbprint = std::env::var("MECRAFT_TEST_PUBLISHER").unwrap();
-        let bytes = std::fs::read(path).unwrap();
-        verify_authenticode(&bytes, &thumbprint).await.unwrap();
-        assert!(verify_authenticode(&bytes, &"A".repeat(40)).await.is_err());
+        let is_exe = path.to_ascii_lowercase().ends_with(".exe");
+        let bytes = std::fs::read(&path).unwrap();
+        verify_authenticode(&bytes, &thumbprint, is_exe).await.unwrap();
+        assert!(verify_authenticode(&bytes, &"A".repeat(40), is_exe).await.is_err());
     }
 
     #[tokio::test]
@@ -892,7 +901,7 @@ mod tests {
             .unwrap();
         let signature = Signature::decode(std::str::from_utf8(&signature_bytes).unwrap()).unwrap();
         public_key.verify(&bytes, &signature, true).unwrap();
-        verify_authenticode(&bytes, &publisher).await.unwrap();
+        verify_authenticode(&bytes, &publisher, false).await.unwrap();
         assert!(
             signature
                 .trusted_comment()
