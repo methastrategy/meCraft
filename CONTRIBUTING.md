@@ -64,8 +64,8 @@ npm run dev:pdf
 # mePhoto Studio (Web mode)
 npm run dev:photo
 
-# meDoc Studio (Web mode)
-npm run dev --workspace=@mecraft/medoc
+# meDocs Studio (Web mode)
+npm run dev --workspace=@mecraft/medocs
 
 # meSheet Studio (Web mode)
 npm run dev --workspace=@mecraft/mesheet

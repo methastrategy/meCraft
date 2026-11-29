@@ -1,21 +1,64 @@
-# meAudio Studio
+<p align="center">
+  <img src="./.github/assets/banner.webp" alt="meAudio Studio Banner" width="100%" />
+</p>
+<div align="center">
+  <img src="./.github/assets/icon.png" alt="meAudio Studio Icon" width="84" height="84" />
+  <h1>meAudio Studio</h1>
+  <p><strong>Speech Master, Spectral Denoise & Multi-Track Podcast Audio Studio</strong></p>
+  <p>มาสเตอร์เสียงพูด, ตัดเสียงรบกวน Spectral และตัดต่อพอดแคสต์หลายไมค์</p>
+  <p>
+    [![Status](https://img.shields.io/badge/Status-Preview%20Shell%20v1.0.0-f59e0b?style=for-the-badge)](https://mecrafts.vercel.app/meaudio/)
+    <a href="https://mecrafts.vercel.app/meaudio/"><img src="https://img.shields.io/badge/Web%20Studio-Open%20App-6366f1?style=for-the-badge&logo=vercel&logoColor=white" alt="Web Studio" /></a>
+    <a href="https://github.com/methastrategy/meCraft"><img src="https://img.shields.io/badge/Monorepo-methastrategy%2FmeCraft-0f172a?style=for-the-badge&logo=github" alt="Monorepo" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-eab308?style=for-the-badge" alt="MIT License" /></a>
+  </p>
+</div>
 
-> **Multi-Track Digital Audio Workstation & Mastering**  
-> *Category: MEDIA · Status: Stable v1.0.0 · Suite: meCraft*
+> [!NOTE]
+> **Preview Shell:** Currently a UI/UX workbench built on `@mecraft/studio-shell` and `@mecraft/ui-tokens`. Standalone Windows installers are not yet published for this preview studio.
 
 ---
 
 ## 📌 Overview
-Digital audio editor with spectral waveform view, parametric EQ, dynamic compression, and multi-track mixing.
 
-- **Inspired By:** Adobe Audition / SoundCraft (storytold/soundcraft)
-- **Supported File Formats:** `.mp3`, `.wav`, `.flac`, `.aac`, `.ogg`
-- **Privacy Standard:** 100% In-Device RAM Privacy. All compute executes on local client resources with zero telemetry.
-- **Distribution:** Available on Web (`/meaudio/`) and standalone Windows installer `meAudio_1.0.0_x64-setup.exe`.
+Voice track mastering, spectral noise reduction, podcast multi-mic editing, and lossy/lossless audio export.
+
+Master เสียงพูด, ลด Noise แบบ Spectral, ตัดต่อ Podcast หลายไมค์ และส่งออกเสียงแบบ Lossy/Lossless
+
+### ✨ Capabilities
+
+| English | ภาษาไทย |
+| :--- | :--- |
+| Multi-Track Digital Audio Workstation Engine | ห้องบันทึกและมิกซ์เสียงดิจิทัลหลายแทร็ก |
+| AI Spectral Noise Reduction & Hum Eradication | ลบเสียงฮัมและเสียงรบกวนด้วย Spectral De-Noise |
+| Multi-Band Parametric EQ & Dynamics Comp | ปรับแต่งเสียงด้วย Parametric EQ และ Compressor |
+| Podcast Multi-Mic Auto-Leveling Cockpit | บาลานซ์เสียงไมค์ Podcast หลายตัวอัตโนมัติ |
+| Lossless 32-Bit Float WAV & FLAC Mastering | ส่งออกไฟล์เสียงคุณภาพสูง 32-Bit Float WAV/FLAC |
+
+- **Supported Formats:** `WAV` · `FLAC` · `MP3` · `AAC` · `OGG` · `AIFF`
+- **Privacy Standard:** 100% In-Device RAM Execution — zero cloud uploads, zero telemetry.
+- **Repository Mirror:** [`methastrategy/meAudio`](https://github.com/methastrategy/meAudio) (synced from [`methastrategy/meCraft`](https://github.com/methastrategy/meCraft/tree/main/apps/meaudio))
 
 ---
 
-## 🛠️ Architecture Seams
-- **Core Engine:** TypeScript / Rust WebAssembly
-- **Native Desktop Shell:** Tauri v2 Windows Shell
-- **Windows File Association:** `%LOCALAPPDATA%\meCraft\apps\meaudio\meaudio.exe`
+## 🛠️ Build & Development
+
+This studio shares workspace packages (`@mecraft/core-bridge`, `@mecraft/ui-tokens`, `@mecraft/studio-shell`) from the main **meCraft** monorepo. To install dependencies and run locally, clone the monorepo:
+
+```bash
+git clone https://github.com/methastrategy/meCraft.git
+cd meCraft
+npm install
+
+# Run Web Dev Server
+npm run dev --workspace=@mecraft/meaudio
+
+# Typecheck
+npm run typecheck --workspace=@mecraft/meaudio
+```
+
+---
+
+## 📄 License
+
+Licensed under the **[MIT License](LICENSE)** — Copyright (c) 2026 Metha / methastrategy.

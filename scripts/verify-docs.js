@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { APP_REPO_MAP } from './sync-app-repos.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,6 +26,12 @@ if (fs.existsSync(appsDir)) {
 
   console.log(`📦 Found ${apps.length} applications in apps/: ${apps.join(', ')}`);
 
+  const registryPath = path.join(rootDir, 'catalog', 'registry.json');
+  const registryProducts = fs.existsSync(registryPath)
+    ? new Map(JSON.parse(fs.readFileSync(registryPath, 'utf-8')).products.map(p => [p.id, p]))
+    : new Map();
+  const mirroredApps = new Set(APP_REPO_MAP.map(item => path.basename(item.appDir)));
+
   for (const app of apps) {
     if (!blueprintContent.includes(app)) {
       console.warn(`⚠️ Warning: App '${app}' is missing from docs/meCrafts-architecture.md`);
@@ -45,6 +52,21 @@ if (fs.existsSync(appsDir)) {
         console.warn(`⚠️ Warning: App '${app}' README contains stale single-distribution restriction.`);
         hasWarnings = true;
       }
+      if (mirroredApps.has(app)) {
+        if (!content.includes('github.com/methastrategy/meCraft')) {
+          console.warn(`⚠️ Warning: Mirrored app '${app}' README is missing monorepo build link.`);
+          hasWarnings = true;
+        }
+        const product = registryProducts.get(app);
+        if (product?.status === 'preview' && content.includes('Status: Stable')) {
+          console.warn(`⚠️ Warning: Preview app '${app}' README claims 'Status: Stable'.`);
+          hasWarnings = true;
+        }
+      }
+    }
+    if (mirroredApps.has(app) && !fs.existsSync(path.join(appsDir, app, 'LICENSE'))) {
+      console.warn(`⚠️ Warning: Mirrored app '${app}' is missing its standalone LICENSE file.`);
+      hasWarnings = true;
     }
   }
 

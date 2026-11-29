@@ -36,6 +36,7 @@
     "generate:bitmaps": "node scripts/generate-installer-bitmaps.js",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check:docs": "node scripts/verify-docs.js",
+    "docs:sync-studios": "node scripts/sync-studio-docs.mjs",
     "sync:repos": "node scripts/sync-app-repos.mjs",
     "sync:repos:dry": "node scripts/sync-app-repos.mjs --dry-run",
     "test": "vitest run",
