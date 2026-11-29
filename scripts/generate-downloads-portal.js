@@ -180,17 +180,6 @@ const html = String.raw`<!doctype html>
       })
       .finally(() => clearTimeout(timer));
   </script>
-        status.textContent = 'พร้อมดาวน์โหลด · ' + found.release.tag_name;
-        const size = typeof found.asset.size === 'number' ? (found.asset.size / 1048576).toFixed(1) + ' MB' : '';
-        const digest = /^sha256:[0-9a-f]{64}$/i.test(found.asset.digest || '') ? ' · SHA-256 ' + found.asset.digest.slice(7) : '';
-        meta.textContent = size + digest;
-      })
-      .catch(() => {
-        status.dataset.kind = 'error';
-        status.textContent = 'ตรวจสอบรุ่นล่าสุดไม่ได้ในขณะนี้ กรุณาลองใหม่ภายหลัง';
-      })
-      .finally(() => clearTimeout(timer));
-  </script>
 </body>
 </html>`;
 
