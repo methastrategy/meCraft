@@ -12,6 +12,9 @@ export * from './engines/FrontMatter.js';
 export * from './engines/TocEngine.js';
 export * from './engines/PdfExporter.js';
 export * from './engines/VaultManager.js';
+export * from './engines/DocxEngine.js';
+export * from './engines/ThaiWordBreaker.js';
+export * from './engines/HtmlSanitizer.js';
 export * from './components/WriterApp.js';
 
 export const APP_METADATA = {

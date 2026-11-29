@@ -1,55 +1,85 @@
 /**
  * @file WriterApp.ts
- * meDocs Studio — Word-Class WYSIWYG A4 Document & Typography Component
+ * meDocs Studio — Word-Class WYSIWYG A4 Document & Typography Orchestrator
  * 100% In-Device RAM Privacy & Native OpenXML (.docx) Flow
  */
 
-import { VaultManager, VaultDocument, RecoverySnapshot } from '../engines/VaultManager.js';
-import { renderMarkdown, computeDocumentStats, DocumentStats, escapeHtml } from '../engines/MarkdownEngine.js';
-import { parseFrontMatter } from '../engines/FrontMatter.js';
-import { extractHeadings, TocItem } from '../engines/TocEngine.js';
-import { exportMarkdownToPdf, downloadPdf, printDocument, hasThaiOrNonWinAnsi } from '../engines/PdfExporter.js';
-import { exportHtmlToDocx, parseDocxToHtml } from '../engines/DocxEngine.js';
-import { SteamStartupSplash, DesktopGoogleAuthModal } from '@mecraft/studio-shell';
-import { toggleThaiNumerals } from '@mecraft/core-bridge';
+import { VaultManager, VaultDocument } from '../engines/VaultManager.js';
+import { renderMarkdown, computeDocumentStats, escapeHtml } from '../engines/MarkdownEngine.js';
+import { hasThaiOrNonWinAnsi, printDocument } from '../engines/PdfExporter.js';
+import { exportHtmlToDocx, parseDocxPackage } from '../engines/DocxEngine.js';
+import { sanitizeDocumentHtml, toggleThaiNumeralsInHtml } from '../engines/HtmlSanitizer.js';
 import { applyThaiWordBreaksToHtml } from '../engines/ThaiWordBreaker.js';
-import katex from 'katex';
+import {
+  RibbonToolbar,
+  renderTopbarAndRibbonHtml,
+  type RibbonTabId,
+  type PaperMarginMode,
+  type PaperOrientationMode,
+  type EditorViewMode,
+} from '../ui/RibbonToolbar.js';
+import { SidebarPanel, type SidebarTabId } from '../ui/SidebarPanel.js';
+import { ModalManager, renderModalsHtml } from '../ui/ModalManager.js';
+import { FloatingContextBar } from '../ui/FloatingContextBar.js';
+import { FindReplaceBar } from '../ui/FindReplaceBar.js';
+
+const PRINT_MARGIN_MM: Record<PaperMarginMode, string> = {
+  normal: '25.4mm',
+  narrow: '12.7mm',
+  wide: '38.1mm',
+};
+
+const FORMAT_COMMANDS: Array<[string, string, string?]> = [
+  ['btn-fmt-bold', 'bold'], ['btn-fmt-italic', 'italic'], ['btn-fmt-underline', 'underline'],
+  ['btn-fmt-strike', 'strikeThrough'], ['btn-fmt-sub', 'subscript'], ['btn-fmt-sup', 'superscript'],
+  ['btn-fmt-h1', 'formatBlock', '<h1>'], ['btn-fmt-h2', 'formatBlock', '<h2>'],
+  ['btn-fmt-h3', 'formatBlock', '<h3>'], ['btn-fmt-quote', 'formatBlock', '<blockquote>'],
+  ['btn-align-left', 'justifyLeft'], ['btn-align-center', 'justifyCenter'],
+  ['btn-align-right', 'justifyRight'], ['btn-align-justify', 'justifyFull'],
+  ['btn-fmt-ul', 'insertUnorderedList'], ['btn-fmt-ol', 'insertOrderedList'],
+  ['btn-indent-less', 'outdent'], ['btn-indent-more', 'indent'],
+];
 
 export class WriterApp {
   private container: HTMLElement;
   private vault: VaultManager;
   private activeDoc: VaultDocument;
-  private viewMode: 'page' | 'split' | 'preview' = 'page';
-  private zenMode: boolean = false;
-  private sarabunMode: boolean = true;
-  private sidebarCollapsed: boolean = false;
-  private sidebarTab: 'files' | 'toc' = 'files';
-  private activeRibbonTab: 'home' | 'insert' | 'layout' | 'review' | 'view' = 'home';
+  private viewMode: EditorViewMode = 'page';
+  private zenMode = false;
+  private sarabunMode = true;
+  private sidebarCollapsed = false;
+  private sidebarTab: SidebarTabId = 'files';
+  private activeRibbonTab: RibbonTabId = 'home';
   private saveInProgress = false;
   private fitWidth = true;
   private paperResize?: ResizeObserver;
-  private dialogTrigger: HTMLElement | null = null;
   private importFromHub = false;
-  private zoomLevel: number = 1.0;
-  private paperMargin: 'normal' | 'narrow' | 'wide' = 'normal';
-  private paperOrientation: 'portrait' | 'landscape' = 'portrait';
-  private renderDebounceTimer: any = null;
+  private zoomLevel = 1.0;
+  private paperMargin: PaperMarginMode = 'normal';
+  private paperOrientation: PaperOrientationMode = 'portrait';
+  private renderDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingImportFile: File | null = null;
 
-  // DOM Elements cache
+  private ribbonToolbar = new RibbonToolbar();
+  private sidebarPanel!: SidebarPanel;
+  private modalManager!: ModalManager;
+  private floatingBar!: FloatingContextBar;
+  private findReplaceBar!: FindReplaceBar;
+  private boundKeydown: (e: KeyboardEvent) => void;
+  private boundSelectionChange: () => void;
+
   private shellEl!: HTMLElement;
   private titleInputEl!: HTMLInputElement;
   private textareaEl!: HTMLTextAreaElement;
   private paperPageEl!: HTMLElement;
   private paperSheetEl!: HTMLElement;
+  private paperHeaderEl!: HTMLElement;
+  private paperFooterEl!: HTMLElement;
   private gutterEl!: HTMLElement;
   private previewEl!: HTMLElement;
   private previewPaneEl!: HTMLElement;
-  private editorPaneEl!: HTMLElement;
   private sidebarEl!: HTMLElement;
   private sidebarContentEl!: HTMLElement;
-
-  // Status Bar Elements
   private statusPageCountEl!: HTMLElement;
   private statusWordCountEl!: HTMLElement;
   private statusCharCountEl!: HTMLElement;
@@ -57,8 +87,6 @@ export class WriterApp {
   private statusLanguageEl!: HTMLElement;
   private statusZoomEl!: HTMLElement;
   private statusSaveStateEl!: HTMLElement;
-
-  // Modals
   private startHubModalEl!: HTMLElement;
   private safeImportModalEl!: HTMLElement;
   private recoveryJournalModalEl!: HTMLElement;
@@ -68,42 +96,37 @@ export class WriterApp {
     this.container = target;
     this.vault = new VaultManager();
     this.activeDoc = this.vault.getActiveDocument();
+    this.boundKeydown = (e: KeyboardEvent) => this.handleWindowKeydown(e);
+    this.boundSelectionChange = () => this.ribbonToolbar.syncActiveStates(this.container, this.paperPageEl);
 
     if (typeof window !== 'undefined' && window.location) {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('mode') === 'split') {
-        this.viewMode = 'split';
-      } else if (urlParams.get('mode') === 'preview') {
-        this.viewMode = 'preview';
-      }
-      if (urlParams.get('zen') === 'true') {
-        this.zenMode = true;
-      }
-      if (urlParams.get('tab') === 'toc') this.sidebarTab = 'toc';
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('mode') === 'split') this.viewMode = 'split';
+      else if (p.get('mode') === 'preview') this.viewMode = 'preview';
+      if (p.get('zen') === 'true') this.zenMode = true;
+      if (p.get('tab') === 'toc') this.sidebarTab = 'toc';
     }
 
     this.mount();
+    this.initModules();
     this.bindEvents();
-    const canvas = document.getElementById("medoc-paper-canvas");
-    if (canvas && typeof ResizeObserver !== "undefined") {
+
+    const canvas = this.query('#medoc-paper-canvas');
+    if (canvas && typeof ResizeObserver !== 'undefined') {
       this.paperResize = new ResizeObserver(() => this.applyFitWidth());
       this.paperResize.observe(canvas);
     }
 
-    if (this.zenMode) {
-      this.toggleZenMode(true);
-    } else {
-      this.setViewMode(this.viewMode);
-    }
+    if (this.zenMode) this.toggleZenMode(true);
+    else this.setViewMode(this.viewMode);
+
     this.toggleSarabunMode(this.sarabunMode);
     this.loadDocumentToPaper(this.activeDoc);
     this.showDocumentStatus();
 
     if (typeof window !== 'undefined' && window.location) {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (!urlParams.has('mode') && !urlParams.has('zen') && urlParams.get('hub') !== 'false') {
-        this.openStartHub();
-      }
+      const p = new URLSearchParams(window.location.search);
+      if (!p.has('mode') && !p.has('zen') && p.get('hub') !== 'false') this.openStartHub();
     }
   }
 
@@ -115,319 +138,61 @@ export class WriterApp {
     return this.vault;
   }
 
+  private query<T extends HTMLElement = HTMLElement>(selector: string): T | null {
+    return (
+      (this.container.querySelector?.(selector) as T | null) ||
+      (typeof document !== 'undefined' ? (document.querySelector?.(selector) as T | null) : null)
+    );
+  }
+
   private mount(): void {
     this.container.innerHTML = `
       <div class="medoc-shell" id="medoc-shell" data-view-mode="${this.viewMode}">
-        <!-- Top App Header -->
-        <header class="medoc-topbar" id="medoc-topbar">
-          <div class="medoc-brand">
-            <button type="button" class="medoc-btn" id="btn-toggle-sidebar" aria-controls="medoc-sidebar" aria-expanded="true" title="เปิด/ปิด แถบข้าง (Ctrl+B)">☰</button>
-            <button type="button" class="medoc-btn" id="btn-start-hub" title="หน้าเริ่มต้น meDocs (Start Hub)">เริ่มต้น</button>
-            <input type="text" class="medoc-doc-title-input" id="medoc-doc-title" aria-label="ชื่อเอกสาร" spellcheck="false" />
-          </div>
-          <div class="medoc-header-actions">
-            <button type="button" class="medoc-btn" id="btn-top-save" title="บันทึกเอกสาร (Ctrl+S)">บันทึก</button>
-            <details class="medoc-file-menu">
-              <summary class="medoc-btn">ไฟล์</summary>
-              <div class="medoc-file-actions">
-                <button type="button" class="medoc-btn" id="btn-menu-open">เปิดไฟล์</button>
-                <button type="button" class="medoc-btn" id="btn-menu-save-as">บันทึกเป็น…</button>
-                <button type="button" class="medoc-btn" id="btn-top-export-docx">ส่งออก Word</button>
-              </div>
-            </details>
-            <button type="button" class="medoc-btn medoc-btn-primary" id="btn-top-print" title="พิมพ์ / บันทึกเป็น PDF ภาษาไทย">พิมพ์ / PDF</button>
-            <button type="button" class="medoc-btn" id="btn-new-doc" title="สร้างเอกสารใหม่">+ เอกสารใหม่</button>
-          </div>
-        </header>
-
-        <!-- Modern Two-Tier Ribbon Toolbar -->
-        <nav class="medoc-ribbon" aria-label="แถบเครื่องมือหลัก">
-          <div class="medoc-ribbon-nav" role="tablist">
-            <button type="button" class="medoc-ribbon-tab ${this.activeRibbonTab === 'home' ? 'active' : ''}" data-tab="home" role="tab" aria-selected="${this.activeRibbonTab === 'home'}">จัดรูปแบบ</button>
-            <button type="button" class="medoc-ribbon-tab ${this.activeRibbonTab === 'insert' ? 'active' : ''}" data-tab="insert" role="tab" aria-selected="${this.activeRibbonTab === 'insert'}">แทรก</button>
-            <button type="button" class="medoc-ribbon-tab ${this.activeRibbonTab === 'layout' ? 'active' : ''}" data-tab="layout" role="tab" aria-selected="${this.activeRibbonTab === 'layout'}">จัดหน้า</button>
-            <button type="button" class="medoc-ribbon-tab ${this.activeRibbonTab === 'review' ? 'active' : ''}" data-tab="review" role="tab" aria-selected="${this.activeRibbonTab === 'review'}">ตรวจทาน</button>
-            <button type="button" class="medoc-ribbon-tab ${this.activeRibbonTab === 'view' ? 'active' : ''}" data-tab="view" role="tab" aria-selected="${this.activeRibbonTab === 'view'}">มุมมอง</button>
-          </div>
-
-          <div class="medoc-ribbon-panels">
-            <!-- Home Panel -->
-            <div class="medoc-ribbon-panel ${this.activeRibbonTab === 'home' ? 'active' : ''}" id="panel-home" role="tabpanel">
-              <!-- Font & Typography Group -->
-              <div class="medoc-ribbon-group" >
-                <div class="medoc-tool-stack">
-                  <!-- Top Row: Font Family & Size -->
-                  <div class="medoc-tool-row">
-                    <select id="sel-font-family" class="medoc-select" style="width: 140px;" title="แบบอักษร (Font)">
-                      <option value="TH Sarabun New" selected>TH Sarabun New</option>
-                      <option value="Angsana New">Angsana New</option>
-                      <option value="Cordia New">Cordia New</option>
-                      <option value="Sarabun">Sarabun</option>
-                      <option value="Inter">Inter (Sans)</option>
-                      <option value="Times New Roman">Times New Roman</option>
-                    </select>
-                    <select id="sel-font-size" class="medoc-select" style="width: 70px;" title="ขนาดอักษร (Size)">
-                      <option value="14">14 pt</option>
-                      <option value="16" selected>16 pt (ราชการ)</option>
-                      <option value="18">18 pt</option>
-                      <option value="20">20 pt</option>
-                      <option value="24">24 pt</option>
-                      <option value="28">28 pt</option>
-                    </select>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-font-grow" title="ขยายขนาดอักษร">A▲</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-font-shrink" title="ลดขนาดอักษร">A▼</button>
-                  </div>
-                  <!-- Bottom Row: Basic Formatting & Colors -->
-                  <div class="medoc-tool-row">
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-bold" title="ตัวหนา (Ctrl+B)"><b>B</b></button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-italic" title="ตัวเอียง (Ctrl+I)"><i>I</i></button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-underline" title="ขีดเส้นใต้ (Ctrl+U)"><u>U</u></button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-strike" title="ขีดฆ่า"><del>S</del></button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-sub" title="ตัวห้อย">X₂</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-sup" title="ตัวยก">X²</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-h1" title="หัวข้อหลัก H1">H1</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-h2" title="หัวข้อย่อย H2">H2</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-h3" title="หัวข้อย่อย H3">H3</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-quote" title="อ้างอิง Blockquote">❝❞</button>
-                    <input type="color" id="picker-text-color" value="#111827" title="สีตัวอักษร" style="width: 24px; height: 22px; padding: 0; border: none; cursor: pointer;" />
-                  </div>
-                </div>
-                <div class="medoc-ribbon-group-title">แบบอักษร</div>
-              </div>
-
-              <!-- Paragraph & Alignment Group -->
-              <div class="medoc-ribbon-group">
-                <div class="medoc-tool-stack">
-                  <div class="medoc-tool-row">
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-align-left" title="จัดชิดซ้าย">⇤ ชิดซ้าย</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-align-center" title="จัดกึ่งกลาง">≡ กลาง</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-align-right" title="จัดชิดขวา">⇥ ชิดขวา</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-align-justify" title="ชิดขอบสองข้าง (Justify)">⇿ สองข้าง</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-align-thai" title="กระจายแบบไทย (Thai Distributed)">🇹🇭 กระจาย</button>
-                  </div>
-                  <div class="medoc-tool-row">
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-ul" title="รายการหัวข้อย่อย">• รายการ</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-ol" title="รายการตัวเลข">๑. เลข</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-indent-less" title="ลดระยะเยื้อง">⇠ เยื้องออก</button>
-                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-indent-more" title="เพิ่มระยะเยื้อง">⇢ เยื้องเข้า</button>
-                    <select id="sel-line-spacing" class="medoc-select" style="width: 75px;" title="ระยะบรรทัด">
-                      <option value="1.0">1.0</option>
-                      <option value="1.15">1.15</option>
-                      <option value="1.6" selected>1.6 (ไทย)</option>
-                      <option value="2.0">2.0</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="medoc-ribbon-group-title">ย่อหน้า & การจัดแนว</div>
-              </div>
-
-              <!-- Official Thai Templates Group -->
-              <div class="medoc-ribbon-group">
-                <div class="medoc-ribbon-group-items">
-                  <button type="button" class="medoc-ribbon-btn" id="btn-tpl-memo">🏛️ บันทึกข้อความ</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-tpl-letter">✉️ หนังสือภายนอก</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-tpl-meeting">👥 รายงานประชุม</button>
-                </div>
-                <div class="medoc-ribbon-group-title">แม่แบบราชการ</div>
-              </div>
-            </div>
-
-            <!-- Insert Panel -->
-            <div class="medoc-ribbon-panel ${this.activeRibbonTab === 'insert' ? 'active' : ''}" id="panel-insert" role="tabpanel">
-              <div class="medoc-ribbon-group">
-                <div class="medoc-ribbon-group-items">
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ins-table">📊 ตาราง 3×3</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ins-image">🖼️ รูปภาพ</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ins-pagebreak">📄 ตัวแบ่งหน้า</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ins-hr">― เส้นคั่นหน้า</button>
-                </div>
-                <div class="medoc-ribbon-group-title">ตาราง & หน้ากระดาษ</div>
-              </div>
-
-              <div class="medoc-ribbon-group">
-                <div class="medoc-ribbon-group-items">
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ins-math">∑ สมการ KaTeX</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ins-mermaid">🔀 แผนภาพ Mermaid</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-fmt-code">💻 บล็อกโค้ด</button>
-                </div>
-                <div class="medoc-ribbon-group-title">องค์ประกอบเทคนิค</div>
-              </div>
-            </div>
-
-            <!-- Layout Panel -->
-            <div class="medoc-ribbon-panel ${this.activeRibbonTab === 'layout' ? 'active' : ''}" id="panel-layout" role="tabpanel">
-              <div class="medoc-ribbon-group">
-                <div class="medoc-ribbon-group-items">
-                  <button type="button" class="medoc-ribbon-btn ${this.paperMargin === 'normal' ? 'active' : ''}" id="btn-margin-normal">
-                    📐 ปกติ (2.54 ซม.)
-                  </button>
-                  <button type="button" class="medoc-ribbon-btn ${this.paperMargin === 'narrow' ? 'active' : ''}" id="btn-margin-narrow">
-                    📐 แคบ (1.27 ซม.)
-                  </button>
-                  <button type="button" class="medoc-ribbon-btn ${this.paperMargin === 'wide' ? 'active' : ''}" id="btn-margin-wide">
-                    📐 กว้าง (3.81 ซม.)
-                  </button>
-                </div>
-                <div class="medoc-ribbon-group-title">ระยะขอบกระดาษ</div>
-              </div>
-
-              <div class="medoc-ribbon-group">
-                <div class="medoc-ribbon-group-items">
-                  <button type="button" class="medoc-ribbon-btn ${this.paperOrientation === 'portrait' ? 'active' : ''}" id="btn-orient-portrait">
-                    📄 แนวตั้ง
-                  </button>
-                  <button type="button" class="medoc-ribbon-btn ${this.paperOrientation === 'landscape' ? 'active' : ''}" id="btn-orient-landscape">
-                    📃 แนวนอน
-                  </button>
-                  <button type="button" class="medoc-ribbon-btn active" id="btn-size-a4">
-                    A4 (210×297 mm)
-                  </button>
-                </div>
-                <div class="medoc-ribbon-group-title">การวางแนว & ขนาด</div>
-              </div>
-
-              <div class="medoc-ribbon-group">
-                <div class="medoc-ribbon-group-items">
-                  <button type="button" class="medoc-ribbon-btn ${this.viewMode === 'page' ? 'active' : ''}" data-view="page">
-                    📄 หน้ากระดาษ A4
-                  </button>
-                  <button type="button" class="medoc-ribbon-btn ${this.viewMode === 'split' ? 'active' : ''}" data-view="split">
-                    ◫ โหมดแยกโค้ด Markdown
-                  </button>
-                  <button type="button" class="medoc-ribbon-btn ${this.viewMode === 'preview' ? 'active' : ''}" data-view="preview">
-                    👁️ ผลลัพธ์เต็มหน้า
-                  </button>
-                </div>
-                <div class="medoc-ribbon-group-title">โหมดการแสดงผล</div>
-              </div>
-            </div>
-
-            <!-- Review Panel -->
-            <div class="medoc-ribbon-panel ${this.activeRibbonTab === 'review' ? 'active' : ''}" id="panel-review" role="tabpanel">
-              <div class="medoc-ribbon-group">
-                <div class="medoc-ribbon-group-items">
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-numerals" title="แปลงเลขอารบิก ⇄ เลขไทย (๐-๙)">
-                    ๑๒๓ ⇄ 123
-                  </button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-sarabun" title="สลับแบบอักษร TH Sarabun New 16pt">
-                    🇹🇭 สารบรรณราชการ
-                  </button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-wordbreak" title="ตัดคำภาษาไทยอัตโนมัติ (Intl.Segmenter)">
-                    🇹🇭 ตัดคำภาษาไทย
-                  </button>
-                </div>
-                <div class="medoc-ribbon-group-title">ภาษาไทย & งานสารบรรณ</div>
-              </div>
-
-              <div class="medoc-ribbon-group">
-                <div class="medoc-ribbon-group-items">
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-recovery" title="เปิดคลังประวัติการกู้คืน">
-                    🕒 ประวัติกู้คืน
-                  </button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-backup" title="สำรองไฟล์เอกสารปัจจุบันทันที">
-                    🛡️ สำรองเอกสาร (.bak)
-                  </button>
-                </div>
-                <div class="medoc-ribbon-group-title">ความปลอดภัย & การกู้คืน</div>
-              </div>
-            </div>
-
-            <!-- View Panel -->
-            <div class="medoc-ribbon-panel ${this.activeRibbonTab === 'view' ? 'active' : ''}" id="panel-view" role="tabpanel">
-              <div class="medoc-ribbon-group">
-                <div class="medoc-ribbon-group-items">
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-zen" title="โหมดโฟกัสเต็มจอ (Ctrl+Shift+Z)">⊞ โหมดสมาธิ</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-sidebar">📁 โครงร่าง & คลังไฟล์</button>
-                </div>
-                <div class="medoc-ribbon-group-title">สมาธิ & โครงสร้าง</div>
-              </div>
-
-              <div class="medoc-ribbon-group">
-                <div class="medoc-ribbon-group-items">
-                  <button type="button" class="medoc-ribbon-btn" id="btn-zoom-fit">พอดีความกว้าง</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-zoom-75">75%</button>
-                  <button type="button" class="medoc-ribbon-btn active" id="btn-zoom-100">100%</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-zoom-125">125%</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-zoom-150">150%</button>
-                </div>
-                <div class="medoc-ribbon-group-title">ระดับการซูม</div>
-              </div>
-
-              <div class="medoc-ribbon-group">
-                <div class="medoc-ribbon-group-items">
-                  <button type="button" class="medoc-ribbon-btn" id="btn-export-docx">📄 บันทึกเป็น DOCX</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-export-md">📝 Markdown (.md)</button>
-                  <button type="button" class="medoc-ribbon-btn" id="btn-export-print">🖨️ พิมพ์ / PDF ภาษาไทย</button>
-                </div>
-                <div class="medoc-ribbon-group-title">ส่งออกไฟล์</div>
-              </div>
-            </div>
-          </div>
-        </nav>
-
-        <!-- Hidden File Input for Safe Import (DOCX, MD, TXT) -->
+        ${renderTopbarAndRibbonHtml({
+          activeRibbonTab: this.activeRibbonTab,
+          paperMargin: this.paperMargin,
+          paperOrientation: this.paperOrientation,
+          viewMode: this.viewMode,
+          sarabunMode: this.sarabunMode,
+          ribbonCompact: false,
+          sidebarCollapsed: this.sidebarCollapsed,
+        })}
         <input type="file" id="medoc-hidden-file-input" accept=".docx,.md,.markdown,.txt" hidden />
-
-        <!-- Main Workspace -->
         <div class="medoc-workspace">
-          <!-- Left Sidebar -->
           <aside class="medoc-sidebar" id="medoc-sidebar">
             <div class="medoc-sidebar-header">
               <button type="button" id="tab-files">คลังเอกสาร</button>
               <button type="button" id="tab-toc">โครงร่างหัวข้อ</button>
             </div>
-            <div class="medoc-sidebar-content" id="medoc-sidebar-content">
-              <!-- Rendered dynamically -->
-            </div>
+            <div class="medoc-sidebar-content" id="medoc-sidebar-content"></div>
           </aside>
-
-          <!-- Center WYSIWYG A4 Paper Editor -->
           <main class="medoc-editor-pane" id="medoc-editor-pane">
             <div class="medoc-paper-canvas" id="medoc-paper-canvas">
-              <!-- Top Ruler (Centimeter scale 0 to 21 cm) -->
               <div class="medoc-ruler-bar" id="medoc-ruler-bar" aria-hidden="true">
                 <div class="medoc-ruler-scale">
-                  <span class="ruler-tick ruler-tick-0">0</span>
-                  <span class="ruler-tick ruler-tick-1">2.54</span>
-                  <span class="ruler-tick ruler-tick-2">5</span>
-                  <span class="ruler-tick ruler-tick-3">10</span>
-                  <span class="ruler-tick ruler-tick-4">15</span>
-                  <span class="ruler-tick ruler-tick-5">18.46</span>
+                  <span class="ruler-tick ruler-tick-0">0</span><span class="ruler-tick ruler-tick-1">2.54</span>
+                  <span class="ruler-tick ruler-tick-2">5</span><span class="ruler-tick ruler-tick-3">10</span>
+                  <span class="ruler-tick ruler-tick-4">15</span><span class="ruler-tick ruler-tick-5">18.46</span>
                   <span class="ruler-tick ruler-tick-6">21</span>
                 </div>
               </div>
-
-              <!-- A4 Paper Viewport -->
               <div class="medoc-paper-viewport" id="medoc-paper-viewport">
                 <div class="medoc-paper-sheet" id="medoc-paper-sheet" data-margin="${this.paperMargin}" data-orientation="${this.paperOrientation}">
-                  <!-- Visual Page Header -->
                   <div class="medoc-paper-header" contenteditable="true" data-placeholder="ส่วนหัวกระดาษ (ดับเบิลคลิกเพื่อพิมพ์)"></div>
-
-                  <!-- Main ContentEditable WYSIWYG Page Surface -->
                   <div class="medoc-paper-page" id="medoc-paper-page" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="เนื้อหาเอกสารหน้ากระดาษ A4"></div>
-
-                  <!-- Visual Page Footer -->
                   <div class="medoc-paper-footer" contenteditable="true" data-placeholder="ส่วนท้ายกระดาษ (หมายเลขหน้า/ข้อความท้าย)"></div>
                 </div>
               </div>
             </div>
-
-            <!-- Fallback Markdown Split Area (Hidden in pure page mode) -->
             <div class="medoc-markdown-split-pane" id="medoc-markdown-split-pane" hidden>
               <div class="medoc-gutter" id="medoc-gutter">1</div>
               <textarea class="medoc-textarea" id="medoc-textarea" aria-label="Markdown source code" spellcheck="false" placeholder="โค้ด Markdown…"></textarea>
             </div>
           </main>
-
-          <!-- Right Preview Pane (For split/preview mode) -->
           <section class="medoc-preview-pane" id="medoc-preview-pane" hidden>
-            <div class="medoc-preview-container" id="medoc-preview-container">
-              <!-- Rendered dynamically -->
-            </div>
+            <div class="medoc-preview-container" id="medoc-preview-container"></div>
           </section>
         </div>
-
-        <!-- Status Bar -->
         <footer class="medoc-statusbar" id="medoc-statusbar">
           <div class="medoc-status-left">
             <span class="medoc-status-item" id="status-page-count">กระดาษ A4</span>
@@ -445,152 +210,74 @@ export class WriterApp {
             <span class="medoc-status-item" id="status-save-state" role="status">ฉบับร่างในแอป</span>
           </div>
         </footer>
-
-        <!-- Zen Mode Exit Pill -->
-        <button class="medoc-zen-exit-pill" id="medoc-zen-exit" title="ออกจากโหมดสมาธิ (Esc)">
-          ✕ ออกจากโหมดสมาธิ
-        </button>
-
-        <!-- Start Hub Modal -->
-        <div class="medoc-modal-backdrop" id="start-hub-modal" hidden>
-          <div class="medoc-modal-card" role="dialog" aria-modal="true" aria-labelledby="start-hub-title">
-            <div class="medoc-modal-header">
-              <h2 class="medoc-modal-title" id="start-hub-title">เริ่มต้นใช้งาน meDocs</h2>
-              <button type="button" class="medoc-modal-close" aria-label="ปิดหน้าต่าง" id="btn-close-hub">✕</button>
-            </div>
-            <div class="medoc-modal-body">
-              <p style="margin-bottom: 12px; font-size: 13px; color: var(--medoc-text-muted);">เลือกรูปแบบเอกสารที่ต้องการสร้าง หรือเปิดไฟล์เดิม (.docx, .md) จากเครื่องของคุณ:</p>
-              <div class="medoc-hub-grid">
-                <button type="button" class="medoc-hub-tile" id="hub-tile-blank">
-                  <div class="medoc-hub-tile-icon">📄</div>
-                  <div class="medoc-hub-tile-name">เอกสารเปล่า</div>
-                </button>
-                <button type="button" class="medoc-hub-tile" id="hub-tile-open">
-                  <div class="medoc-hub-tile-icon">📂</div>
-                  <div class="medoc-hub-tile-name">เปิดไฟล์ (DOCX/MD)</div>
-                </button>
-                <button type="button" class="medoc-hub-tile" id="hub-tile-memo">
-                  <div class="medoc-hub-tile-icon">🏛️</div>
-                  <div class="medoc-hub-tile-name">บันทึกข้อความ</div>
-                </button>
-                <button type="button" class="medoc-hub-tile" id="hub-tile-letter">
-                  <div class="medoc-hub-tile-icon">✉️</div>
-                  <div class="medoc-hub-tile-name">หนังสือภายนอก</div>
-                </button>
-                <button type="button" class="medoc-hub-tile" id="hub-tile-meeting">
-                  <div class="medoc-hub-tile-icon">👥</div>
-                  <div class="medoc-hub-tile-name">รายงานการประชุม</div>
-                </button>
-              </div>
-
-              <button type="button" class="medoc-btn" id="hub-recovery" hidden>ตรวจฉบับกู้คืน</button>
-              <h3 class="medoc-hub-heading">เอกสารล่าสุด</h3>
-              <div class="medoc-recents-list" id="hub-recents-list">
-                <!-- Populated dynamically -->
-              </div>
-            </div>
-            <div class="medoc-modal-footer">
-              <button type="button" class="medoc-btn" id="btn-hub-cancel">ปิดหน้าต่าง</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Safe Import Modal -->
-        <div class="medoc-modal-backdrop" id="safe-import-modal" hidden>
-          <div class="medoc-modal-card" role="dialog" aria-modal="true" aria-labelledby="safe-import-title">
-            <div class="medoc-modal-header">
-              <h2 class="medoc-modal-title" id="safe-import-title">ตรวจเอกสารก่อนนำเข้า</h2>
-              <button type="button" class="medoc-modal-close" aria-label="ปิดหน้าต่าง" id="btn-close-import">✕</button>
-            </div>
-            <div class="medoc-modal-body">
-              <div style="font-size: 13px; line-height: 1.6;">
-                <div><strong>ชื่อไฟล์:</strong> <span id="import-file-name">-</span></div>
-                <div><strong>ขนาด:</strong> <span id="import-file-size">-</span></div>
-              </div>
-              <p style="margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--medoc-text-sub);">ตัวอย่างเนื้อหาเอกสาร (Preview Snippet):</p>
-              <div class="medoc-preview-box" id="import-file-preview"></div>
-              <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 14px; cursor: pointer;">
-                <input type="checkbox" id="chk-import-backup" checked />
-                <span>สำรองเอกสารที่เปิดอยู่ก่อนทำการนำเข้า (Safe Document Backup)</span>
-              </label>
-            </div>
-            <p id="import-format-warning" class="medoc-import-warning" hidden>meDocs รองรับ DOCX บางส่วน การบันทึกครั้งแรกจะสร้างสำเนา โปรดตรวจรูป ตาราง และการจัดหน้าก่อนส่งงาน</p>
-            <div class="medoc-modal-footer">
-              <button type="button" class="medoc-btn" id="btn-import-cancel">ยกเลิก</button>
-              <button type="button" class="medoc-btn medoc-btn-primary" id="btn-import-confirm">ยืนยันนำเข้าเอกสาร</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Recovery Journal Modal -->
-        <div class="medoc-modal-backdrop" id="recovery-journal-modal" hidden>
-          <div class="medoc-modal-card" role="dialog" aria-modal="true" aria-labelledby="recovery-journal-title">
-            <div class="medoc-modal-header">
-              <h2 class="medoc-modal-title" id="recovery-journal-title">กู้คืนเอกสาร</h2>
-              <button type="button" class="medoc-modal-close" aria-label="ปิดหน้าต่าง" id="btn-close-recovery">✕</button>
-            </div>
-            <div class="medoc-modal-body">
-              <p style="font-size: 13px; color: var(--medoc-text-muted); margin-bottom: 12px;">
-                ระบบบันทึกจุดสำรองอัตโนมัติ (Autosave Snapshots) และสำรองก่อนการนำเข้าข้อมูล คุณสามารถเลือกกู้คืนเอกสารที่ต้องการได้:
-              </p>
-              <div id="recovery-journal-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto;">
-                <!-- Populated dynamically -->
-              </div>
-            </div>
-            <div class="medoc-modal-footer">
-              <button type="button" class="medoc-btn" id="btn-recovery-close">ปิด</button>
-            </div>
-          </div>
-        </div>
+        <button class="medoc-zen-exit-pill" id="medoc-zen-exit" title="ออกจากโหมดสมาธิ (Esc)">✕ ออกจากโหมดสมาธิ</button>
+        ${renderModalsHtml()}
       </div>
     `;
 
-    // Cache elements
-    this.shellEl = document.getElementById('medoc-shell')!;
-    this.titleInputEl = document.getElementById('medoc-doc-title') as HTMLInputElement;
-    this.textareaEl = document.getElementById('medoc-textarea') as HTMLTextAreaElement;
-    this.paperPageEl = document.getElementById('medoc-paper-page')!;
-    this.paperSheetEl = document.getElementById('medoc-paper-sheet')!;
-    this.gutterEl = document.getElementById('medoc-gutter')!;
-    this.previewEl = document.getElementById('medoc-preview-container')!;
-    this.previewPaneEl = document.getElementById('medoc-preview-pane')!;
-    this.editorPaneEl = document.getElementById('medoc-editor-pane')!;
-    this.sidebarEl = document.getElementById('medoc-sidebar')!;
-    this.sidebarContentEl = document.getElementById('medoc-sidebar-content')!;
+    this.shellEl = this.query('#medoc-shell')!;
+    this.titleInputEl = this.query<HTMLInputElement>('#medoc-doc-title')!;
+    this.textareaEl = this.query<HTMLTextAreaElement>('#medoc-textarea')!;
+    this.paperPageEl = this.query('#medoc-paper-page')!;
+    this.paperSheetEl = this.query('#medoc-paper-sheet')!;
+    this.paperHeaderEl = this.query('.medoc-paper-header')!;
+    this.paperFooterEl = this.query('.medoc-paper-footer')!;
+    this.gutterEl = this.query('#medoc-gutter')!;
+    this.previewEl = this.query('#medoc-preview-container')!;
+    this.previewPaneEl = this.query('#medoc-preview-pane')!;
+    this.sidebarEl = this.query('#medoc-sidebar')!;
+    this.sidebarContentEl = this.query('#medoc-sidebar-content')!;
+    this.statusPageCountEl = this.query('#status-page-count')!;
+    this.statusWordCountEl = this.query('#status-word-count')!;
+    this.statusCharCountEl = this.query('#status-char-count')!;
+    this.statusReadingTimeEl = this.query('#status-reading-time')!;
+    this.statusLanguageEl = this.query('#status-language')!;
+    this.statusZoomEl = this.query('#status-zoom')!;
+    this.statusSaveStateEl = this.query('#status-save-state')!;
+    this.startHubModalEl = this.query('#start-hub-modal')!;
+    this.safeImportModalEl = this.query('#safe-import-modal')!;
+    this.recoveryJournalModalEl = this.query('#recovery-journal-modal')!;
+    this.fileInputEl = this.query<HTMLInputElement>('#medoc-hidden-file-input')!;
+  }
 
-    // Status bar
-    this.statusPageCountEl = document.getElementById('status-page-count')!;
-    this.statusWordCountEl = document.getElementById('status-word-count')!;
-    this.statusCharCountEl = document.getElementById('status-char-count')!;
-    this.statusReadingTimeEl = document.getElementById('status-reading-time')!;
-    this.statusLanguageEl = document.getElementById('status-language')!;
-    this.statusZoomEl = document.getElementById('status-zoom')!;
-    this.statusSaveStateEl = document.getElementById('status-save-state')!;
-
-    // Modals
-    this.startHubModalEl = document.getElementById('start-hub-modal')!;
-    this.safeImportModalEl = document.getElementById('safe-import-modal')!;
-    this.recoveryJournalModalEl = document.getElementById('recovery-journal-modal')!;
-    this.fileInputEl = document.getElementById('medoc-hidden-file-input') as HTMLInputElement;
+  private initModules(): void {
+    this.sidebarPanel = new SidebarPanel(this.sidebarEl, this.sidebarContentEl);
+    this.modalManager = new ModalManager(this.container);
+    this.floatingBar = new FloatingContextBar(this.container, this.paperPageEl, {
+      onContentChange: () => this.syncPaperToVault(),
+      onEditMath: (mathEl, latex) => {
+        this.modalManager.openMathModal(latex, (newLatex, renderedHtml) => {
+          mathEl.setAttribute('data-latex', newLatex);
+          mathEl.innerHTML = renderedHtml;
+          this.syncPaperToVault();
+        });
+      },
+    });
+    this.findReplaceBar = new FindReplaceBar(this.container, this.paperPageEl, {
+      onContentChange: () => this.syncPaperToVault(),
+      onClose: () => this.paperPageEl?.focus?.(),
+    });
   }
 
   private bindEvents(): void {
-    // Title change
     this.titleInputEl.addEventListener('change', () => {
       this.vault.renameDocument(this.activeDoc.id, this.titleInputEl.value.trim() || 'Untitled.docx');
       this.renderSidebar();
     });
+    this.paperPageEl.addEventListener('input', () => this.syncPaperToVault());
+    this.paperPageEl.addEventListener('paste', (e: Event) => this.handlePaperPaste(e as ClipboardEvent));
 
-    // ContentEditable Paper Page Input
-    this.paperPageEl.addEventListener('input', () => {
+    const syncHeaderFooter = () => {
       this.statusSaveStateEl.textContent = 'กำลังแก้ไข ●';
-      const content = this.paperPageEl.innerHTML;
-      this.vault.updateDocumentContent(this.activeDoc.id, content);
-      this.textareaEl.value = content;
-      this.updateStatusTelemetry();
-    });
+      this.vault.updateDocumentHeaderFooter(
+        this.activeDoc.id,
+        this.paperHeaderEl?.innerHTML || '',
+        this.paperFooterEl?.innerHTML || ''
+      );
+    };
+    this.paperHeaderEl?.addEventListener('input', syncHeaderFooter);
+    this.paperFooterEl?.addEventListener('input', syncHeaderFooter);
 
-    // Markdown Textarea Input (Split mode)
     this.textareaEl.addEventListener('input', () => {
       this.statusSaveStateEl.textContent = 'กำลังแก้ไข ●';
       this.paperPageEl.innerHTML = this.textareaEl.value;
@@ -599,308 +286,40 @@ export class WriterApp {
       this.updateStatusTelemetry();
     });
 
-    // Global Hotkeys
-    window.addEventListener('keydown', (e: KeyboardEvent) => {
-      const dialog = [this.startHubModalEl, this.safeImportModalEl, this.recoveryJournalModalEl]
-        .find(el => !el.hidden);
-      if (dialog && e.key !== 'Escape') {
-        if (e.key === 'Tab') {
-          const controls = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), [href]')];
-          const first = controls[0];
-          const last = controls.at(-1);
-          if (first && last && (!dialog.contains(document.activeElement) ||
-              document.activeElement === (e.shiftKey ? first : last))) {
-            e.preventDefault();
-            (e.shiftKey ? last : first).focus();
-          }
-        }
-        return;
-      }
-      if (e.isComposing) return;
-      const inEditor = e.target instanceof HTMLElement && this.paperSheetEl.contains(e.target);
-      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-        e.preventDefault();
-        this.saveCurrentDocument();
-      } else if (inEditor && (e.ctrlKey || e.metaKey) && e.key === 'b') {
-        e.preventDefault();
-        this.execFormat('bold');
-      } else if (inEditor && (e.ctrlKey || e.metaKey) && e.key === 'i') {
-        e.preventDefault();
-        this.execFormat('italic');
-      } else if (inEditor && (e.ctrlKey || e.metaKey) && e.key === 'u') {
-        e.preventDefault();
-        this.execFormat('underline');
-      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Z') {
-        e.preventDefault();
-        this.toggleZenMode();
-      } else if (e.key === 'Escape') {
-        if (!this.startHubModalEl.hidden) {
-          this.closeStartHub();
-        } else if (!this.safeImportModalEl.hidden) {
-          this.closeSafeImport();
-        } else if (!this.recoveryJournalModalEl.hidden) {
-          this.closeRecoveryJournal();
-        } else if (this.zenMode) {
-          this.toggleZenMode(false);
-        }
-      }
-    });
+    if (typeof window !== 'undefined') window.addEventListener?.('keydown', this.boundKeydown);
+    if (typeof document !== 'undefined') document.addEventListener?.('selectionchange', this.boundSelectionChange);
 
-    // Ribbon Tabs Navigation
-    const tabs = this.container.querySelectorAll<HTMLButtonElement>('.medoc-ribbon-tab');
-    tabs.forEach(tab => {
+    this.container.querySelectorAll<HTMLButtonElement>('.medoc-ribbon-tab').forEach(tab => {
       tab.addEventListener('click', () => {
-        const targetTab = (tab.dataset?.tab || tab.getAttribute?.('data-tab')) as 'home' | 'insert' | 'layout' | 'review' | 'view';
+        const targetTab = (tab.dataset?.tab || tab.getAttribute?.('data-tab')) as RibbonTabId;
         if (targetTab) this.setRibbonTab(targetTab);
       });
     });
-
-    // Top Bar Actions
-    document.getElementById('btn-start-hub')?.addEventListener('click', () => this.openStartHub());
-    document.getElementById('btn-menu-open')?.addEventListener('click', () => this.triggerFilePicker());
-    document.getElementById('btn-menu-save-as')?.addEventListener('click', () => this.saveCurrentDocument(true));
-    this.container.querySelector('.medoc-file-menu')?.addEventListener('click', event => {
-      if ((event.target as HTMLElement).closest('button')) {
-        this.container.querySelector<HTMLDetailsElement>('.medoc-file-menu')!.open = false;
-      }
-    });
-    document.getElementById('btn-top-save')?.addEventListener('click', () => this.saveCurrentDocument());
-    document.getElementById('btn-top-export-docx')?.addEventListener('click', () => this.exportDocx());
-    document.getElementById('btn-top-print')?.addEventListener('click', () => printDocument());
-    document.getElementById('btn-new-doc')?.addEventListener('click', () => this.createNewDocument());
-    document.getElementById('btn-toggle-sidebar')?.addEventListener('click', () => this.toggleSidebar());
-
-    // Home Ribbon Actions
-
-    // Font Controls
-    document.getElementById('sel-font-family')?.addEventListener('change', (e) => {
-      const font = (e.target as HTMLSelectElement).value;
-      this.execFormat('fontName', font);
-    });
-    document.getElementById('sel-font-size')?.addEventListener('change', (e) => {
-      const size = (e.target as HTMLSelectElement).value;
-      this.execFormat('fontSize', '7'); // 7 = largest standard size in execCommand, styled via CSS
-      if (this.paperPageEl) {
-        this.paperPageEl.style.fontSize = `${size}pt`;
-      }
-    });
-    document.getElementById('btn-font-grow')?.addEventListener('click', () => {
-      const current = parseInt(window.getComputedStyle(this.paperPageEl).fontSize, 10);
-      this.paperPageEl.style.fontSize = `${current + 2}px`;
-    });
-    document.getElementById('btn-font-shrink')?.addEventListener('click', () => {
-      const current = parseInt(window.getComputedStyle(this.paperPageEl).fontSize, 10);
-      this.paperPageEl.style.fontSize = `${Math.max(10, current - 2)}px`;
-    });
-
-    // Text Formats
-    document.getElementById('btn-fmt-bold')?.addEventListener('click', () => this.execFormat('bold'));
-    document.getElementById('btn-fmt-italic')?.addEventListener('click', () => this.execFormat('italic'));
-    document.getElementById('btn-fmt-underline')?.addEventListener('click', () => this.execFormat('underline'));
-    document.getElementById('btn-fmt-strike')?.addEventListener('click', () => this.execFormat('strikeThrough'));
-    document.getElementById('btn-fmt-sub')?.addEventListener('click', () => this.execFormat('subscript'));
-    document.getElementById('btn-fmt-sup')?.addEventListener('click', () => this.execFormat('superscript'));
-    document.getElementById('btn-fmt-h1')?.addEventListener('click', () => this.execFormat('formatBlock', '<h1>'));
-    document.getElementById('btn-fmt-h2')?.addEventListener('click', () => this.execFormat('formatBlock', '<h2>'));
-    document.getElementById('btn-fmt-h3')?.addEventListener('click', () => this.execFormat('formatBlock', '<h3>'));
-    document.getElementById('btn-fmt-quote')?.addEventListener('click', () => this.execFormat('formatBlock', '<blockquote>'));
-    document.getElementById('picker-text-color')?.addEventListener('change', (e) => {
-      this.execFormat('foreColor', (e.target as HTMLInputElement).value);
-    });
-
-    // Alignment & Paragraphs
-    document.getElementById('btn-align-left')?.addEventListener('click', () => this.execFormat('justifyLeft'));
-    document.getElementById('btn-align-center')?.addEventListener('click', () => this.execFormat('justifyCenter'));
-    document.getElementById('btn-align-right')?.addEventListener('click', () => this.execFormat('justifyRight'));
-    document.getElementById('btn-align-justify')?.addEventListener('click', () => this.execFormat('justifyFull'));
-    document.getElementById('btn-align-thai')?.addEventListener('click', () => {
-      this.execFormat('justifyFull');
-      if (this.paperPageEl) {
-        this.paperPageEl.style.textAlign = 'justify';
-        (this.paperPageEl.style as any).textJustify = 'inter-cluster';
-      }
-    });
-
-    document.getElementById('btn-fmt-ul')?.addEventListener('click', () => this.execFormat('insertUnorderedList'));
-    document.getElementById('btn-fmt-ol')?.addEventListener('click', () => this.execFormat('insertOrderedList'));
-    document.getElementById('btn-indent-less')?.addEventListener('click', () => this.execFormat('outdent'));
-    document.getElementById('btn-indent-more')?.addEventListener('click', () => this.execFormat('indent'));
-    document.getElementById('sel-line-spacing')?.addEventListener('change', (e) => {
-      const spacing = (e.target as HTMLSelectElement).value;
-      if (this.paperPageEl) this.paperPageEl.style.lineHeight = spacing;
-    });
-
-    // Templates
-    document.getElementById('btn-tpl-memo')?.addEventListener('click', () => this.loadTemplate('memo'));
-    document.getElementById('btn-tpl-letter')?.addEventListener('click', () => this.loadTemplate('letter'));
-    document.getElementById('btn-tpl-meeting')?.addEventListener('click', () => this.loadTemplate('meeting'));
-
-    // Insert Panel Actions
-    document.getElementById('btn-ins-table')?.addEventListener('click', () => {
-      const tableHtml = `
-        <table class="medoc-paper-table" style="width: 100%; border-collapse: collapse; margin: 16px 0;">
-          <thead>
-            <tr style="background: #f4f6fa;">
-              <th style="border: 1px solid #d1d5db; padding: 8px;">ลำดับ</th>
-              <th style="border: 1px solid #d1d5db; padding: 8px;">รายการ</th>
-              <th style="border: 1px solid #d1d5db; padding: 8px;">จำนวน</th>
-              <th style="border: 1px solid #d1d5db; padding: 8px;">หมายเหตุ</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td style="border: 1px solid #d1d5db; padding: 8px; text-align: center;">๑</td>
-              <td style="border: 1px solid #d1d5db; padding: 8px;">เอกสารราชการ meDocs</td>
-              <td style="border: 1px solid #d1d5db; padding: 8px; text-align: right;">1 ชุด</td>
-              <td style="border: 1px solid #d1d5db; padding: 8px;">เรียบร้อย</td>
-            </tr>
-            <tr>
-              <td style="border: 1px solid #d1d5db; padding: 8px; text-align: center;">๒</td>
-              <td style="border: 1px solid #d1d5db; padding: 8px;">รายงานประชุมคณะกรรมการ</td>
-              <td style="border: 1px solid #d1d5db; padding: 8px; text-align: right;">1 ฉบับ</td>
-              <td style="border: 1px solid #d1d5db; padding: 8px;">รอดำเนินการ</td>
-            </tr>
-          </tbody>
-        </table>
-        <p><br></p>
-      `;
-      this.insertHtmlAtSelection(tableHtml);
-    });
-
-    document.getElementById('btn-ins-image')?.addEventListener('click', () => {
-      const url = prompt('ระบุ URL รูปภาพ:', 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600');
-      if (url) {
-        this.insertHtmlAtSelection(`<img src="${escapeHtml(url)}" alt="รูปภาพแทรก" style="max-width: 100%; height: auto; border-radius: 4px; margin: 12px 0;" /><p><br></p>`);
-      }
-    });
-
-    document.getElementById('btn-ins-pagebreak')?.addEventListener('click', () => {
-      this.insertHtmlAtSelection('<div class="medoc-page-break" style="page-break-after: always; border-top: 2px dashed #9ca3af; margin: 24px 0; text-align: center; color: #6b7280; font-size: 11px;">[ตัวแบ่งหน้ากระดาษ A4]</div><p><br></p>');
-    });
-
-    document.getElementById('btn-ins-hr')?.addEventListener('click', () => {
-      this.insertHtmlAtSelection('<hr style="border: none; border-top: 1px solid #d1d5db; margin: 16px 0;" /><p><br></p>');
-    });
-
-    document.getElementById('btn-ins-math')?.addEventListener('click', () => {
-      const formula = prompt('ระบุสูตรคณิตศาสตร์ LaTeX (เช่น E = mc^2 หรือ \\frac{a}{b}):', 'E = mc^2') || 'E = mc^2';
-      let renderedHtml = formula;
-      try {
-        renderedHtml = katex.renderToString(formula, { displayMode: true, throwOnError: false });
-      } catch {
-        renderedHtml = `$$${escapeHtml(formula)}$$`;
-      }
-      this.insertHtmlAtSelection(`<div class="medoc-math-display" data-latex="${escapeHtml(formula)}" style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 14px; margin: 12px 0; border-radius: 6px; text-align: center;">${renderedHtml}</div><p><br></p>`);
-    });
-
-    document.getElementById('btn-ins-mermaid')?.addEventListener('click', () => {
-      this.insertHtmlAtSelection('<div class="mermaid" style="background: #f8fafc; padding: 12px; margin: 12px 0; border: 1px solid #e2e8f0; border-radius: 6px;">flowchart TD\n  A[เริ่มต้น] --> B[ประมวลผล]\n  B --> C[เสร็จสิ้น]</div><p><br></p>');
-    });
-
-    document.getElementById('btn-fmt-code')?.addEventListener('click', () => {
-      this.insertHtmlAtSelection('<pre style="background: #1e293b; color: #f8fafc; padding: 12px; border-radius: 6px; font-family: monospace;"><code>// รหัสโปรแกรม\nconsole.log("meDocs Studio");</code></pre><p><br></p>');
-    });
-
-    // Layout Panel Actions
-    document.getElementById('btn-margin-normal')?.addEventListener('click', () => this.setMargin('normal'));
-    document.getElementById('btn-margin-narrow')?.addEventListener('click', () => this.setMargin('narrow'));
-    document.getElementById('btn-margin-wide')?.addEventListener('click', () => this.setMargin('wide'));
-    document.getElementById('btn-orient-portrait')?.addEventListener('click', () => this.setOrientation('portrait'));
-    document.getElementById('btn-orient-landscape')?.addEventListener('click', () => this.setOrientation('landscape'));
-
     this.container.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const mode = (btn.dataset?.view || btn.getAttribute?.('data-view')) as 'page' | 'split' | 'preview';
+        const mode = (btn.dataset?.view || btn.getAttribute?.('data-view')) as EditorViewMode;
         if (mode) this.setViewMode(mode);
       });
     });
-
-    // Review Panel Actions
-    document.getElementById('btn-ribbon-numerals')?.addEventListener('click', () => {
-      const current = this.paperPageEl.innerHTML;
-      const converted = toggleThaiNumerals(current);
-      this.paperPageEl.innerHTML = converted;
-      this.vault.updateDocumentContent(this.activeDoc.id, converted);
-      this.statusSaveStateEl.textContent = 'กำลังแก้ไข ●';
-      this.updateStatusTelemetry();
-    });
-    document.getElementById('btn-ribbon-sarabun')?.addEventListener('click', () => this.toggleSarabunMode());
-    document.getElementById('btn-ribbon-wordbreak')?.addEventListener('click', () => {
-      const current = this.paperPageEl.innerHTML;
-      const converted = applyThaiWordBreaksToHtml(current);
-      this.paperPageEl.innerHTML = converted;
-      this.vault.updateDocumentContent(this.activeDoc.id, converted);
-      this.statusSaveStateEl.textContent = 'ตัดคำภาษาไทยแล้ว ●';
-      this.updateStatusTelemetry();
-    });
-    document.getElementById('btn-ribbon-recovery')?.addEventListener('click', () => this.openRecoveryJournal());
-    document.getElementById('btn-ribbon-backup')?.addEventListener('click', () => {
-      const backup = this.vault.backupDocument(this.activeDoc.id);
-      if (backup) {
-        this.renderSidebar();
-        alert(`สำรองเอกสารเรียบร้อยแล้ว: ${backup.name}`);
+    this.container.querySelector('.medoc-file-menu')?.addEventListener('click', event => {
+      if ((event.target as HTMLElement).closest('button')) {
+        const menu = this.container.querySelector<HTMLDetailsElement>('.medoc-file-menu');
+        if (menu) menu.open = false;
       }
     });
 
-    // View Panel Actions
-    document.getElementById('btn-ribbon-zen')?.addEventListener('click', () => this.toggleZenMode());
-    document.getElementById('medoc-zen-exit')?.addEventListener('click', () => this.toggleZenMode(false));
-    document.getElementById('btn-ribbon-sidebar')?.addEventListener('click', () => this.toggleSidebar());
-
-    // Zoom Buttons
-    document.getElementById('btn-zoom-fit')?.addEventListener('click', () => {
-      this.fitWidth = true;
-      this.applyFitWidth();
+    this.query<HTMLSelectElement>('#sel-font-family')?.addEventListener('change', e =>
+      this.execFormat('fontName', (e.target as HTMLSelectElement).value)
+    );
+    this.query<HTMLSelectElement>('#sel-font-size')?.addEventListener('change', e =>
+      this.applyFontSize((e.target as HTMLSelectElement).value)
+    );
+    this.query<HTMLInputElement>('#picker-text-color')?.addEventListener('change', e =>
+      this.execFormat('foreColor', (e.target as HTMLInputElement).value)
+    );
+    this.query<HTMLSelectElement>('#sel-line-spacing')?.addEventListener('change', e => {
+      if (this.paperPageEl) this.paperPageEl.style.lineHeight = (e.target as HTMLSelectElement).value;
     });
-    document.getElementById('btn-zoom-75')?.addEventListener('click', () => this.setZoom(0.75));
-    document.getElementById('btn-zoom-100')?.addEventListener('click', () => this.setZoom(1.0));
-    document.getElementById('btn-zoom-125')?.addEventListener('click', () => this.setZoom(1.25));
-    document.getElementById('btn-zoom-150')?.addEventListener('click', () => this.setZoom(1.5));
-    document.getElementById('btn-zoom-out')?.addEventListener('click', () => this.setZoom(this.zoomLevel - 0.1));
-    document.getElementById('btn-zoom-in')?.addEventListener('click', () => this.setZoom(this.zoomLevel + 0.1));
-
-    // Export Actions
-    document.getElementById('btn-export-docx')?.addEventListener('click', () => this.exportDocx());
-    document.getElementById('btn-export-md')?.addEventListener('click', () => {
-      this.vault.exportMarkdownFile(this.activeDoc);
-    });
-    document.getElementById('btn-export-print')?.addEventListener('click', () => printDocument());
-
-    // Sidebar Tabs
-    document.getElementById('tab-toc')?.addEventListener('click', () => {
-      this.sidebarTab = 'toc';
-      this.renderSidebar();
-    });
-    document.getElementById('tab-files')?.addEventListener('click', () => {
-      this.sidebarTab = 'files';
-      this.renderSidebar();
-    });
-
-    // Start Hub Modals
-    document.getElementById('hub-recovery')?.addEventListener('click', () => this.openRecoveryJournal());
-    document.getElementById('btn-close-hub')?.addEventListener('click', () => this.closeStartHub());
-    document.getElementById('btn-hub-cancel')?.addEventListener('click', () => this.closeStartHub());
-    document.getElementById('hub-tile-blank')?.addEventListener('click', () => {
-      this.closeStartHub();
-      this.createNewDocument();
-    });
-    document.getElementById('hub-tile-memo')?.addEventListener('click', () => {
-      this.closeStartHub();
-      this.loadTemplate('memo');
-    });
-    document.getElementById('hub-tile-letter')?.addEventListener('click', () => {
-      this.closeStartHub();
-      this.loadTemplate('letter');
-    });
-    document.getElementById('hub-tile-meeting')?.addEventListener('click', () => {
-      this.closeStartHub();
-      this.loadTemplate('meeting');
-    });
-    document.getElementById('hub-tile-open')?.addEventListener('click', () => {
-      this.triggerFilePicker();
-    });
-
-    // Safe Import File Selection
     this.fileInputEl.addEventListener('change', async () => {
       const files = this.fileInputEl.files;
       if (files && files.length > 0) {
@@ -908,38 +327,234 @@ export class WriterApp {
           await this.handleFileSelected(files[0]);
         } catch {
           this.pendingImportFile = null;
-          window.alert('เปิดเอกสารไม่สำเร็จ โปรดตรวจรูปแบบไฟล์แล้วลองอีกครั้ง');
+          this.modalManager.showToast('เปิดเอกสารไม่สำเร็จ โปรดตรวจรูปแบบไฟล์แล้วลองอีกครั้ง', 'warning');
         }
       }
       this.fileInputEl.value = '';
     });
-    document.getElementById('btn-close-import')?.addEventListener('click', () => this.closeSafeImport());
-    document.getElementById('btn-import-cancel')?.addEventListener('click', () => this.closeSafeImport());
-    document.getElementById('btn-import-confirm')?.addEventListener('click', async () => {
-      await this.executeSafeImport();
-    });
 
-    // Recovery Journal Modals
-    document.getElementById('btn-close-recovery')?.addEventListener('click', () => this.closeRecoveryJournal());
-    document.getElementById('btn-recovery-close')?.addEventListener('click', () => this.closeRecoveryJournal());
+    for (const [id, cmd, val] of FORMAT_COMMANDS) {
+      this.query(`#${id}`)?.addEventListener('click', () => this.execFormat(cmd, val ?? ''));
+    }
+    this.bindClickMap({
+      'btn-start-hub': () => this.openStartHub(),
+      'btn-menu-open': () => this.triggerFilePicker(),
+      'btn-menu-save-as': () => void this.saveCurrentDocument(true),
+      'btn-top-save': () => void this.saveCurrentDocument(),
+      'btn-top-export-docx': () => void this.exportDocx(),
+      'btn-top-print': () => printDocument(),
+      'btn-new-doc': () => this.createNewDocument(),
+      'btn-toggle-sidebar': () => this.toggleSidebar(),
+      'btn-undo': () => this.execFormat('undo'),
+      'btn-redo': () => this.execFormat('redo'),
+      'btn-find-replace': () => (this.findReplaceBar.isOpen() ? this.findReplaceBar.close() : this.findReplaceBar.open()),
+      'btn-ribbon-compact': () => this.ribbonToolbar.toggleCompact(this.shellEl, this.query('#btn-ribbon-compact')),
+      'btn-font-grow': () => this.stepPaperFontSize(2),
+      'btn-font-shrink': () => this.stepPaperFontSize(-2),
+      'btn-align-thai': () => {
+        this.execFormat('justifyFull');
+        if (this.paperPageEl) {
+          this.paperPageEl.style.textAlign = 'justify';
+          (this.paperPageEl.style as any).textJustify = 'inter-cluster';
+        }
+      },
+      'btn-tpl-memo': () => this.loadTemplate('memo'),
+      'btn-tpl-letter': () => this.loadTemplate('letter'),
+      'btn-tpl-meeting': () => this.loadTemplate('meeting'),
+      'btn-ins-table': () => this.modalManager.openTableModal((r, c) => this.insertHtmlAtSelection(this.buildTableHtml(r, c))),
+      'btn-ins-image': () => this.modalManager.openImageModal((src, alt) => {
+        const safeImg = sanitizeDocumentHtml(
+          `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" style="max-width: 100%; height: auto; border-radius: 4px; margin: 12px 0;" />`
+        );
+        if (!safeImg.includes(' src="')) {
+          this.modalManager.showToast('ลิงก์รูปภาพไม่รองรับ กรุณาใช้ https:// หรือไฟล์รูปภาพจากเครื่อง', 'warning');
+          return;
+        }
+        this.insertHtmlAtSelection(`${safeImg}<p><br></p>`);
+      }),
+      'btn-ins-math': () => this.modalManager.openMathModal('E = mc^2', (l, html) => this.insertHtmlAtSelection(this.buildMathBlockHtml(l, html))),
+      'btn-ins-pagebreak': () => this.insertHtmlAtSelection(
+        '<div class="medoc-page-break" data-page-break="true" style="page-break-after: always; border-top: 2px dashed #9ca3af; margin: 24px 0; text-align: center; color: #6b7280; font-size: 11px;">[ตัวแบ่งหน้ากระดาษ A4]</div><p><br></p>'
+      ),
+      'btn-ins-hr': () => this.insertHtmlAtSelection('<hr style="border: none; border-top: 1px solid #d1d5db; margin: 16px 0;" /><p><br></p>'),
+      'btn-ins-mermaid': () => this.insertHtmlAtSelection(
+        '<div class="mermaid" style="background: #f8fafc; padding: 12px; margin: 12px 0; border: 1px solid #e2e8f0; border-radius: 6px;">flowchart TD\n  A[เริ่มต้น] --> B[ประมวลผล]\n  B --> C[เสร็จสิ้น]</div><p><br></p>'
+      ),
+      'btn-fmt-code': () => this.insertHtmlAtSelection(
+        '<pre style="background: #1e293b; color: #f8fafc; padding: 12px; border-radius: 6px; font-family: monospace;"><code>// รหัสโปรแกรม\nconsole.log("meDocs Studio");</code></pre><p><br></p>'
+      ),
+      'btn-margin-normal': () => this.setMargin('normal'),
+      'btn-margin-narrow': () => this.setMargin('narrow'),
+      'btn-margin-wide': () => this.setMargin('wide'),
+      'btn-orient-portrait': () => this.setOrientation('portrait'),
+      'btn-orient-landscape': () => this.setOrientation('landscape'),
+      'btn-ribbon-numerals': () => {
+        this.paperPageEl.innerHTML = toggleThaiNumeralsInHtml(this.paperPageEl.innerHTML);
+        this.syncPaperToVault();
+      },
+      'btn-ribbon-sarabun': () => this.toggleSarabunMode(),
+      'btn-ribbon-wordbreak': () => {
+        this.paperPageEl.innerHTML = applyThaiWordBreaksToHtml(this.paperPageEl.innerHTML);
+        this.syncPaperToVault('ตัดคำภาษาไทยแล้ว ●');
+        this.modalManager.showToast('ตัดคำภาษาไทยเรียบร้อยแล้ว', 'success');
+      },
+      'btn-ribbon-recovery': () => this.openRecoveryJournal(),
+      'btn-ribbon-backup': () => {
+        const backup = this.vault.backupDocument(this.activeDoc.id);
+        if (backup) {
+          this.renderSidebar();
+          this.modalManager.showToast(`สำรองเอกสารเรียบร้อยแล้ว: ${backup.name}`, 'success');
+        }
+      },
+      'btn-ribbon-zen': () => this.toggleZenMode(),
+      'medoc-zen-exit': () => this.toggleZenMode(false),
+      'btn-ribbon-sidebar': () => this.toggleSidebar(),
+      'btn-zoom-fit': () => { this.fitWidth = true; this.applyFitWidth(); },
+      'btn-zoom-75': () => this.setZoom(0.75),
+      'btn-zoom-100': () => this.setZoom(1.0),
+      'btn-zoom-125': () => this.setZoom(1.25),
+      'btn-zoom-150': () => this.setZoom(1.5),
+      'btn-zoom-out': () => this.setZoom(this.zoomLevel - 0.1),
+      'btn-zoom-in': () => this.setZoom(this.zoomLevel + 0.1),
+      'btn-export-docx': () => void this.exportDocx(),
+      'btn-export-md': () => this.vault.exportMarkdownFile(this.activeDoc),
+      'btn-export-print': () => printDocument(),
+      'tab-toc': () => { this.sidebarTab = 'toc'; this.renderSidebar(); },
+      'tab-files': () => { this.sidebarTab = 'files'; this.renderSidebar(); },
+      'hub-recovery': () => this.openRecoveryJournal(),
+      'btn-close-hub': () => this.closeStartHub(),
+      'btn-hub-cancel': () => this.closeStartHub(),
+      'hub-tile-blank': () => { this.closeStartHub(); this.createNewDocument(); },
+      'hub-tile-memo': () => { this.closeStartHub(); this.loadTemplate('memo'); },
+      'hub-tile-letter': () => { this.closeStartHub(); this.loadTemplate('letter'); },
+      'hub-tile-meeting': () => { this.closeStartHub(); this.loadTemplate('meeting'); },
+      'hub-tile-open': () => this.triggerFilePicker(),
+      'btn-close-import': () => this.closeSafeImport(),
+      'btn-import-cancel': () => this.closeSafeImport(),
+      'btn-import-confirm': () => void this.executeSafeImport(),
+      'btn-close-recovery': () => this.closeRecoveryJournal(),
+      'btn-recovery-close': () => this.closeRecoveryJournal(),
+    });
   }
 
-  public execFormat(command: string, value: string = ''): void {
+  private bindClickMap(handlers: Record<string, () => void>): void {
+    for (const [id, fn] of Object.entries(handlers)) {
+      this.query(`#${id}`)?.addEventListener('click', fn);
+    }
+  }
+
+  private handleWindowKeydown(e: KeyboardEvent): void {
+    if (this.modalManager.handleKeydown(e) || e.isComposing) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const key = (e.key || '').toLowerCase();
+    const inEditor = typeof HTMLElement !== 'undefined'
+      ? e.target instanceof HTMLElement && this.paperSheetEl.contains(e.target)
+      : this.paperSheetEl.contains(e.target as any);
+
+    if (mod && !e.shiftKey && key === 's') { e.preventDefault?.(); void this.saveCurrentDocument(); }
+    else if (mod && !e.shiftKey && (e.key === '\\' || e.code === 'Backslash')) { e.preventDefault?.(); this.toggleSidebar(); }
+    else if (mod && !e.shiftKey && key === 'f') { e.preventDefault?.(); this.findReplaceBar.open(); }
+    else if (mod && !e.shiftKey && key === 'h') {
+      e.preventDefault?.();
+      this.findReplaceBar.open();
+      this.query<HTMLInputElement>('#medoc-replace-input')?.focus?.();
+    } else if (mod && e.shiftKey && key === 'z') { e.preventDefault?.(); this.toggleZenMode(); }
+    else if (inEditor && mod && !e.shiftKey && key === 'z') { e.preventDefault?.(); this.execFormat('undo'); }
+    else if (inEditor && mod && !e.shiftKey && key === 'y') { e.preventDefault?.(); this.execFormat('redo'); }
+    else if (inEditor && mod && !e.shiftKey && key === 'b') { e.preventDefault?.(); this.execFormat('bold'); }
+    else if (inEditor && mod && !e.shiftKey && key === 'i') { e.preventDefault?.(); this.execFormat('italic'); }
+    else if (inEditor && mod && !e.shiftKey && key === 'u') { e.preventDefault?.(); this.execFormat('underline'); }
+    else if (e.key === 'Escape') {
+      if (this.findReplaceBar.isOpen()) this.findReplaceBar.close();
+      else if (this.zenMode) this.toggleZenMode(false);
+    }
+  }
+
+  private handlePaperPaste(e: ClipboardEvent): void {
+    const clipboard = e.clipboardData;
+    if (!clipboard || typeof clipboard.getData !== 'function') return;
+    const rawHtml = clipboard.getData('text/html');
+    if (rawHtml) {
+      e.preventDefault?.();
+      this.insertHtmlAtSelection(sanitizeDocumentHtml(rawHtml));
+      return;
+    }
+    const plain = clipboard.getData('text/plain');
+    if (plain) {
+      e.preventDefault?.();
+      this.insertHtmlAtSelection(escapeHtml(plain).replace(/\r?\n/g, '<br>'));
+    }
+  }
+
+  private syncPaperToVault(statusLabel = 'กำลังแก้ไข ●'): void {
+    const content = this.paperPageEl.innerHTML;
+    this.statusSaveStateEl.textContent = statusLabel;
+    this.vault.updateDocumentContent(this.activeDoc.id, content);
+    this.textareaEl.value = content;
+    this.updateStatusTelemetry();
+    if (this.sidebarTab === 'toc') this.renderSidebar();
+  }
+
+  private applyFontSize(sizePt: string): void {
+    this.paperPageEl?.focus?.();
+    let applied = false;
+    if (typeof window !== 'undefined' && typeof window.getSelection === 'function') {
+      try {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+          const range = sel.getRangeAt(0);
+          if (this.paperPageEl.contains?.(range.commonAncestorContainer)) {
+            const span = document.createElement('span');
+            span.style.fontSize = `${sizePt}pt`;
+            span.appendChild(range.extractContents());
+            range.insertNode(span);
+            sel.removeAllRanges();
+            const next = document.createRange();
+            next.selectNodeContents(span);
+            sel.addRange(next);
+            applied = true;
+          }
+        }
+      } catch {
+        applied = false;
+      }
+    }
+    if (!applied && this.paperPageEl) this.paperPageEl.style.fontSize = `${sizePt}pt`;
+    this.syncPaperToVault();
+  }
+
+  private stepPaperFontSize(deltaPx: number): void {
+    if (!this.paperPageEl) return;
+    let current = parseInt(this.paperPageEl.style.fontSize || '16', 10) || 16;
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      try { current = parseInt(window.getComputedStyle(this.paperPageEl).fontSize, 10) || current; } catch {}
+    }
+    this.paperPageEl.style.fontSize = `${Math.max(10, current + deltaPx)}px`;
+  }
+
+  private buildTableHtml(rows: number, cols: number): string {
+    const th = Array.from({ length: cols }, (_, c) => `<th style="border: 1px solid #d1d5db; padding: 8px;">หัวข้อ ${c + 1}</th>`).join('');
+    const body = Array.from({ length: Math.max(1, rows - 1) }, () =>
+      `<tr>${Array.from({ length: cols }, () => '<td style="border: 1px solid #d1d5db; padding: 8px;">&nbsp;</td>').join('')}</tr>`
+    ).join('');
+    return `<table class="medoc-paper-table" style="width: 100%; border-collapse: collapse; margin: 16px 0;"><thead><tr style="background: #f4f6fa;">${th}</tr></thead><tbody>${body}</tbody></table><p><br></p>`;
+  }
+
+  private buildMathBlockHtml(latex: string, renderedHtml: string): string {
+    return `<div class="medoc-math-display" data-latex="${escapeHtml(latex)}" style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 14px; margin: 12px 0; border-radius: 6px; text-align: center;">${renderedHtml}</div><p><br></p>`;
+  }
+
+  public execFormat(command: string, value = ''): void {
     if (typeof document === 'undefined') return;
     this.paperPageEl?.focus?.();
-    try {
-      document.execCommand(command, false, value);
-    } catch {
-      // Ignored
-    }
-    try {
-      this.paperPageEl?.dispatchEvent?.(new Event('input'));
-    } catch {}
+    try { document.execCommand(command, false, value); } catch {}
+    this.dispatchInputEvent(this.paperPageEl);
+    this.ribbonToolbar.syncActiveStates(this.container, this.paperPageEl);
   }
 
   public insertHtmlAtSelection(html: string): void {
     this.paperPageEl?.focus?.();
-    if (typeof window !== 'undefined' && window.getSelection) {
+    if (typeof window !== 'undefined' && typeof window.getSelection === 'function') {
       const sel = window.getSelection();
       if (sel && sel.rangeCount > 0) {
         const range = sel.getRangeAt(0);
@@ -949,9 +564,7 @@ export class WriterApp {
         const frag = document.createDocumentFragment();
         let node: ChildNode | null;
         let lastNode: ChildNode | null = null;
-        while ((node = el.firstChild)) {
-          lastNode = frag.appendChild(node);
-        }
+        while ((node = el.firstChild)) lastNode = frag.appendChild(node);
         range.insertNode(frag);
         if (lastNode) {
           range.setStartAfter(lastNode);
@@ -965,80 +578,79 @@ export class WriterApp {
     } else {
       this.paperPageEl.innerHTML += html;
     }
-    try {
-      this.paperPageEl?.dispatchEvent?.({ type: 'input', target: this.paperPageEl } as any);
-    } catch {
-      try {
-        this.paperPageEl?.dispatchEvent?.(new Event('input'));
-      } catch {}
-    }
+    this.dispatchInputEvent(this.paperPageEl);
   }
 
-  public insertTextAtCursor(prefix: string, suffix: string = '', placeholder: string = ''): void {
+  public insertTextAtCursor(prefix: string, suffix = '', placeholder = ''): void {
     if (this.textareaEl) {
       const start = this.textareaEl.selectionStart || 0;
       const end = this.textareaEl.selectionEnd || 0;
-      const currentVal = this.textareaEl.value || '';
-      const selectedText = currentVal.substring(start, end);
-      const insertion = selectedText ? `${prefix}${selectedText}${suffix}` : `${prefix}${placeholder}${suffix}`;
-      this.textareaEl.value = currentVal.substring(0, start) + insertion + currentVal.substring(end);
+      const val = this.textareaEl.value || '';
+      const selected = val.substring(start, end);
+      const insertion = selected ? `${prefix}${selected}${suffix}` : `${prefix}${placeholder}${suffix}`;
+      this.textareaEl.value = val.substring(0, start) + insertion + val.substring(end);
       this.textareaEl.selectionStart = this.textareaEl.selectionEnd = start + insertion.length;
-      if (this.paperPageEl) {
-        this.paperPageEl.innerHTML = this.textareaEl.value;
-      }
-      try {
-        this.textareaEl.dispatchEvent({ type: 'input', target: this.textareaEl } as any);
-      } catch {
-        try {
-          this.textareaEl.dispatchEvent(new Event('input'));
-        } catch {}
-      }
+      if (this.paperPageEl) this.paperPageEl.innerHTML = this.textareaEl.value;
+      this.dispatchInputEvent(this.textareaEl);
     } else {
       this.insertHtmlAtSelection(`${prefix}${placeholder}${suffix}`);
     }
   }
 
-  public setRibbonTab(tabName: 'home' | 'insert' | 'layout' | 'review' | 'view'): void {
-    this.activeRibbonTab = tabName;
-    const tabs = this.container.querySelectorAll<HTMLButtonElement>('.medoc-ribbon-tab');
-    tabs.forEach(tab => {
-      const isSelected = (tab.dataset?.tab || tab.getAttribute?.('data-tab')) === tabName;
-      tab.classList.toggle('active', isSelected);
-      tab.setAttribute('aria-selected', String(isSelected));
-    });
-
-    const panels = this.container.querySelectorAll<HTMLElement>('.medoc-ribbon-panel');
-    panels.forEach(panel => {
-      panel.classList.toggle('active', panel.id === `panel-${tabName}`);
-    });
+  private dispatchInputEvent(el: HTMLElement | null): void {
+    if (!el) return;
+    try { el.dispatchEvent?.({ type: 'input', target: el } as any); }
+    catch { try { el.dispatchEvent?.(new Event('input')); } catch {} }
   }
 
-  public setMargin(margin: 'normal' | 'narrow' | 'wide'): void {
-    this.paperMargin = margin;
-    if (this.paperSheetEl) {
-      this.paperSheetEl.setAttribute('data-margin', margin);
-      if (this.paperSheetEl.dataset) this.paperSheetEl.dataset.margin = margin;
-    }
-    ['normal', 'narrow', 'wide'].forEach(m => {
-      document.getElementById(`btn-margin-${m}`)?.classList.toggle('active', m === margin);
-    });
+  public setRibbonTab(tabName: RibbonTabId): void {
+    this.activeRibbonTab = tabName;
+    this.ribbonToolbar.setActiveTab(this.container, tabName);
+  }
+
+  public setMargin(margin: PaperMarginMode): void {
+    this.applyPaperLayout(margin, this.paperOrientation);
+    this.vault.updateDocumentLayout(this.activeDoc.id, { margin });
     this.updateStatusTelemetry();
   }
 
-  public setOrientation(orientation: 'portrait' | 'landscape'): void {
+  public setOrientation(orientation: PaperOrientationMode): void {
+    this.applyPaperLayout(this.paperMargin, orientation);
+    this.vault.updateDocumentLayout(this.activeDoc.id, { orientation });
+    this.updateStatusTelemetry();
+  }
+
+  private applyPaperLayout(margin: PaperMarginMode, orientation: PaperOrientationMode): void {
+    this.paperMargin = margin;
     this.paperOrientation = orientation;
     if (this.paperSheetEl) {
+      this.paperSheetEl.setAttribute('data-margin', margin);
       this.paperSheetEl.setAttribute('data-orientation', orientation);
-      if (this.paperSheetEl.dataset) this.paperSheetEl.dataset.orientation = orientation;
+      if (this.paperSheetEl.dataset) {
+        this.paperSheetEl.dataset.margin = margin;
+        this.paperSheetEl.dataset.orientation = orientation;
+      }
     }
+    (['normal', 'narrow', 'wide'] as const).forEach(m => this.query(`#btn-margin-${m}`)?.classList?.toggle('active', m === margin));
+    this.query('#btn-orient-portrait')?.classList?.toggle('active', orientation === 'portrait');
+    this.query('#btn-orient-landscape')?.classList?.toggle('active', orientation === 'landscape');
+    this.updateDynamicPrintPageStyle();
     this.applyFitWidth();
-    document.getElementById('btn-orient-portrait')?.classList.toggle('active', orientation === 'portrait');
-    document.getElementById('btn-orient-landscape')?.classList.toggle('active', orientation === 'landscape');
-    this.updateStatusTelemetry();
+  }
+
+  private updateDynamicPrintPageStyle(): void {
+    if (typeof document === 'undefined' || !document.head) return;
+    let styleEl = document.getElementById('medoc-dynamic-print-page') as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style') as HTMLStyleElement;
+      styleEl.id = 'medoc-dynamic-print-page';
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `@page { size: A4 ${this.paperOrientation}; margin: ${PRINT_MARGIN_MM[this.paperMargin]}; }`;
   }
 
   private applyFitWidth(): void {
-    const width = document.getElementById('medoc-paper-canvas')?.clientWidth;
+    const width = this.query('#medoc-paper-canvas')?.clientWidth;
     if (!this.fitWidth || !width || this.viewMode !== 'page') return;
     this.applyZoom(Math.min(1, (width - 48) / (this.paperOrientation === 'landscape' ? 1123 : 794)));
   }
@@ -1052,27 +664,25 @@ export class WriterApp {
     this.zoomLevel = Math.max(0.5, Math.min(2.0, parseFloat(level.toFixed(2))));
     const percent = Math.round(this.zoomLevel * 100);
     this.statusZoomEl.textContent = this.fitWidth ? `พอดี · ${percent}%` : `${percent}%`;
-
     if (this.paperSheetEl) {
       this.paperSheetEl.style.zoom = String(this.zoomLevel);
       const ruler = this.container.querySelector<HTMLElement>('.medoc-ruler-scale');
       if (ruler) ruler.style.zoom = String(this.zoomLevel);
     }
-
-    ['75', '100', '125', '150'].forEach(val => {
-      document.getElementById(`btn-zoom-${val}`)?.classList.toggle('active', percent === parseInt(val, 10));
-    });
+    ['75', '100', '125', '150'].forEach(val =>
+      this.query(`#btn-zoom-${val}`)?.classList?.toggle('active', percent === parseInt(val, 10))
+    );
   }
 
   public toggleSarabunMode(forceState?: boolean): void {
     this.sarabunMode = forceState !== undefined ? forceState : !this.sarabunMode;
-    const btnSarabun = document.getElementById('btn-ribbon-sarabun');
-    btnSarabun?.setAttribute('aria-pressed', String(this.sarabunMode));
-    btnSarabun?.classList.toggle('active', this.sarabunMode);
+    const btn = this.query('#btn-ribbon-sarabun');
+    btn?.setAttribute('aria-pressed', String(this.sarabunMode));
+    btn?.classList?.toggle('active', this.sarabunMode);
     this.shellEl.classList.toggle('sarabun-mode', this.sarabunMode);
   }
 
-  public setViewMode(mode: 'page' | 'split' | 'preview'): void {
+  public setViewMode(mode: EditorViewMode): void {
     this.viewMode = mode;
     this.shellEl.setAttribute('data-view-mode', mode);
     this.container.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(btn => {
@@ -1080,39 +690,21 @@ export class WriterApp {
       btn.classList.toggle('active', selected);
       btn.setAttribute('aria-pressed', String(selected));
     });
-
-    const splitPane = document.getElementById('medoc-markdown-split-pane');
-    const paperCanvas = document.getElementById('medoc-paper-canvas');
-
-    if (mode === 'page') {
-      paperCanvas!.hidden = false;
-      splitPane!.hidden = true;
-      this.previewPaneEl.hidden = true;
-    } else if (mode === 'split') {
-      paperCanvas!.hidden = true;
-      splitPane!.hidden = false;
-      this.previewPaneEl.hidden = false;
-      this.triggerRender(true);
-    } else if (mode === 'preview') {
-      paperCanvas!.hidden = true;
-      splitPane!.hidden = true;
-      this.previewPaneEl.hidden = false;
-      this.triggerRender(true);
-    }
+    this.query('#medoc-paper-canvas')!.hidden = mode !== 'page';
+    this.query('#medoc-markdown-split-pane')!.hidden = mode !== 'split';
+    this.previewPaneEl.hidden = mode === 'page';
+    if (mode !== 'page') this.triggerRender(true);
   }
 
   public toggleZenMode(forceState?: boolean): void {
     this.zenMode = forceState !== undefined ? forceState : !this.zenMode;
     this.shellEl.classList.toggle('zen-mode', this.zenMode);
-    if (!this.zenMode) {
-      this.setViewMode(this.viewMode);
-    }
+    if (!this.zenMode) this.setViewMode(this.viewMode);
   }
 
   public toggleSidebar(): void {
     this.sidebarCollapsed = !this.sidebarCollapsed;
-    this.sidebarEl.classList.toggle('collapsed', this.sidebarCollapsed);
-    document.getElementById('btn-toggle-sidebar')?.setAttribute('aria-expanded', String(!this.sidebarCollapsed));
+    this.sidebarPanel.setCollapsed(this.sidebarCollapsed, this.query('#btn-toggle-sidebar'));
   }
 
   public createNewDocument(): void {
@@ -1124,21 +716,32 @@ export class WriterApp {
   }
 
   public async exportDocx(): Promise<void> {
+    this.findReplaceBar?.clearHighlights();
+    this.vault.flushPersist();
     const html = this.paperPageEl.innerHTML || this.activeDoc.content;
+    const headerHtml = this.paperHeaderEl?.innerHTML ?? this.activeDoc.headerHtml ?? '';
+    const footerHtml = this.paperFooterEl?.innerHTML ?? this.activeDoc.footerHtml ?? '';
     const bytes = await this.vault.exportDocxFile(this.activeDoc, html, {
       margin: this.paperMargin,
       orientation: this.paperOrientation,
+      headerHtml,
+      footerHtml,
     });
-    if (bytes) {
-      this.statusSaveStateEl.textContent = 'บันทึก DOCX แล้ว';
-    }
+    if (bytes) this.statusSaveStateEl.textContent = 'บันทึก DOCX แล้ว';
   }
 
   public async saveCurrentDocument(saveAs = false): Promise<void> {
     if (this.saveInProgress) return;
+    this.findReplaceBar?.clearHighlights();
     const doc = this.activeDoc;
     const content = this.viewMode === 'split' ? this.textareaEl.value : this.paperPageEl.innerHTML;
     if (doc.content !== content) this.vault.updateDocumentContent(doc.id, content);
+    const headerHtml = this.paperHeaderEl?.innerHTML ?? doc.headerHtml ?? '';
+    const footerHtml = this.paperFooterEl?.innerHTML ?? doc.footerHtml ?? '';
+    if ((doc.headerHtml ?? '') !== headerHtml || (doc.footerHtml ?? '') !== footerHtml) {
+      this.vault.updateDocumentHeaderFooter(doc.id, headerHtml, footerHtml);
+    }
+    this.vault.flushPersist();
     if (!(window as any).__TAURI_INTERNALS__) {
       this.statusSaveStateEl.textContent = 'ฉบับร่างในแอป';
       return;
@@ -1148,8 +751,18 @@ export class WriterApp {
     this.statusSaveStateEl.textContent = 'กำลังบันทึก…';
     let status = 'บันทึกไม่สำเร็จ';
     try {
-      const data = doc.format === 'docx' ? await exportHtmlToDocx(content, { title: doc.name }) : content;
-      const fileName = doc.format === 'docx' && !doc.path && !doc.name.startsWith('Untitled') ? doc.name.replace(/\.docx$/i, ' - copy.docx') : doc.name;
+      const data = doc.format === 'docx'
+        ? await exportHtmlToDocx(content, {
+            title: doc.name,
+            margin: doc.margin ?? this.paperMargin,
+            orientation: doc.orientation ?? this.paperOrientation,
+            headerHtml,
+            footerHtml,
+          })
+        : content;
+      const fileName = doc.format === 'docx' && !doc.path && !doc.name.startsWith('Untitled')
+        ? doc.name.replace(/\.docx$/i, ' - copy.docx')
+        : doc.name;
       const result = await this.vault.saveToNativeDisk(fileName, data, saveAs ? undefined : doc.path);
       if (result.status === 'saved') {
         doc.path = result.path;
@@ -1169,9 +782,7 @@ export class WriterApp {
 
   public loadTemplate(type: 'memo' | 'letter' | 'meeting'): void {
     const doc = this.vault.createDocumentFromTemplate(type);
-    // Convert markdown template to initial HTML
-    const initialHtml = this.markdownToInitialHtml(doc.content);
-    doc.content = initialHtml;
+    doc.content = this.markdownToInitialHtml(doc.content);
     doc.format = 'docx';
     doc.name = doc.name.replace(/\.md$/, '.docx');
     this.switchDocument(doc);
@@ -1186,77 +797,58 @@ export class WriterApp {
 
   private async handleFileSelected(file: File): Promise<void> {
     this.pendingImportFile = file;
-    const nameEl = document.getElementById('import-file-name');
-    const sizeEl = document.getElementById('import-file-size');
-    const prevEl = document.getElementById('import-file-preview');
+    const nameEl = this.query('#import-file-name');
+    const sizeEl = this.query('#import-file-size');
+    const prevEl = this.query('#import-file-preview');
+    const warning = this.query('#import-format-warning');
 
     if (nameEl) nameEl.textContent = file.name;
-    const warning = document.getElementById('import-format-warning');
     if (warning) warning.hidden = !file.name.toLowerCase().endsWith('.docx');
     if (sizeEl) sizeEl.textContent = `${(file.size / 1024).toFixed(1)} KB`;
 
     if (file.name.toLowerCase().endsWith('.docx')) {
-      const buffer = await file.arrayBuffer();
-      const parsedHtml = await parseDocxToHtml(buffer);
-      if (prevEl) prevEl.innerHTML = parsedHtml.slice(0, 500) + '…';
-    } else {
-      const text = await file.text();
-      if (prevEl) prevEl.textContent = text.slice(0, 500) + '…';
+      const parsed = await parseDocxPackage(await file.arrayBuffer());
+      if (prevEl) prevEl.innerHTML = parsed.html.slice(0, 500) + '…';
+    } else if (prevEl) {
+      prevEl.textContent = (await file.text()).slice(0, 500) + '…';
     }
 
     this.importFromHub = !this.startHubModalEl.hidden;
     this.closeStartHub();
     this.closeRecoveryJournal();
-    this.showDialog(this.safeImportModalEl);
+    this.modalManager.showDialog(this.safeImportModalEl);
   }
 
   private async executeSafeImport(): Promise<void> {
     if (!this.pendingImportFile) return;
-    const chkBackup = document.getElementById('chk-import-backup') as HTMLInputElement;
-    if (chkBackup?.checked && this.activeDoc.content.trim()) {
-      this.vault.backupDocument(this.activeDoc.id);
-    }
-
+    const chkBackup = this.query<HTMLInputElement>('#chk-import-backup');
+    if (chkBackup?.checked && this.activeDoc.content.trim()) this.vault.backupDocument(this.activeDoc.id);
     try {
-      const importedDoc = await this.vault.importFile(this.pendingImportFile);
-      this.switchDocument(importedDoc);
+      const imported = await this.vault.importFile(this.pendingImportFile);
+      this.switchDocument(imported);
       this.importFromHub = false;
       this.closeSafeImport();
-      this.paperPageEl.focus();
+      this.paperPageEl?.focus?.();
     } catch {
-      const preview = document.getElementById('import-file-preview');
+      const preview = this.query('#import-file-preview');
       if (preview) preview.textContent = 'เปิดเอกสารไม่สำเร็จ โปรดตรวจว่าไฟล์เปิดได้ในโปรแกรมเดิม';
     }
-  }
-
-  private showDialog(dialog: HTMLElement): void {
-    this.dialogTrigger = document.activeElement as HTMLElement | null;
-    dialog.hidden = false;
-    dialog.querySelector<HTMLButtonElement>('.medoc-modal-close')?.focus?.();
-  }
-
-  private hideDialog(dialog: HTMLElement): void {
-    if (dialog.hidden) return;
-    dialog.hidden = true;
-    this.dialogTrigger?.focus?.();
-    this.dialogTrigger = null;
   }
 
   public closeSafeImport(): void {
     this.pendingImportFile = null;
     const returnToHub = this.importFromHub && !this.safeImportModalEl.hidden;
     this.importFromHub = false;
-    this.hideDialog(this.safeImportModalEl);
+    this.modalManager.hideDialog(this.safeImportModalEl);
     if (returnToHub) this.openStartHub();
   }
 
   public openStartHub(): void {
-    const recovery = document.getElementById('hub-recovery');
+    const recovery = this.query('#hub-recovery');
     if (recovery) recovery.hidden = this.vault.getAllRecoverySnapshots().length === 0;
-    const recentsList = document.getElementById('hub-recents-list');
+    const recentsList = this.query('#hub-recents-list');
     if (recentsList) {
-      const recents = this.vault.getRecentDocuments(6);
-      recentsList.innerHTML = recents.map(doc => `
+      recentsList.innerHTML = this.vault.getRecentDocuments(6).map(doc => `
         <div class="medoc-recent-item" data-doc-id="${escapeHtml(doc.id)}">
           <div style="min-width: 0; flex: 1;">
             <div class="medoc-recent-name">${escapeHtml(doc.name)}</div>
@@ -1265,31 +857,25 @@ export class WriterApp {
           <button type="button" class="medoc-btn medoc-btn-sm" style="font-size: 11px; padding: 2px 8px;">เปิด</button>
         </div>
       `).join('');
-
       recentsList.querySelectorAll('.medoc-recent-item').forEach(item => {
         item.addEventListener('click', () => {
           const docId = (item as HTMLElement).dataset?.docId || item.getAttribute?.('data-doc-id') || '';
-          if (!docId) return;
-          const doc = this.vault.selectDocument(docId);
-          if (doc) {
-            this.switchDocument(doc);
-            this.closeStartHub();
-          }
+          const doc = docId ? this.vault.selectDocument(docId) : null;
+          if (doc) { this.switchDocument(doc); this.closeStartHub(); }
         });
       });
     }
-
     this.closeSafeImport();
     this.closeRecoveryJournal();
-    this.showDialog(this.startHubModalEl);
+    this.modalManager.showDialog(this.startHubModalEl);
   }
 
   public closeStartHub(): void {
-    this.hideDialog(this.startHubModalEl);
+    this.modalManager.hideDialog(this.startHubModalEl);
   }
 
   public openRecoveryJournal(): void {
-    const listEl = document.getElementById('recovery-journal-list');
+    const listEl = this.query('#recovery-journal-list');
     if (listEl) {
       const snapshots = this.vault.getAllRecoverySnapshots();
       if (snapshots.length === 0) {
@@ -1309,13 +895,10 @@ export class WriterApp {
             </div>
           `;
         }).join('');
-
         listEl.querySelectorAll('.medoc-btn-restore').forEach(btn => {
           btn.addEventListener('click', () => {
             const docId = (btn as HTMLElement).dataset?.docId || btn.getAttribute?.('data-doc-id') || '';
-            if (!docId) return;
-            const restored = this.vault.restoreFromRecovery(docId);
-            if (restored) {
+            if (docId && this.vault.restoreFromRecovery(docId)) {
               this.switchDocument(this.vault.getActiveDocument());
               this.closeRecoveryJournal();
             }
@@ -1323,34 +906,34 @@ export class WriterApp {
         });
       }
     }
-
     this.closeSafeImport();
     this.closeStartHub();
-    this.showDialog(this.recoveryJournalModalEl);
+    this.modalManager.showDialog(this.recoveryJournalModalEl);
   }
 
   public closeRecoveryJournal(): void {
-    this.hideDialog(this.recoveryJournalModalEl);
+    this.modalManager.hideDialog(this.recoveryJournalModalEl);
   }
 
   private loadDocumentToPaper(doc: VaultDocument): void {
     this.titleInputEl.value = doc.name;
-    const isHtml = doc.content.trim().startsWith('<') || doc.format === 'docx';
-    if (isHtml) {
-      this.paperPageEl.innerHTML = doc.content;
-      this.textareaEl.value = doc.content;
-    } else {
-      // Convert markdown to initial HTML for paper view
-      const initialHtml = this.markdownToInitialHtml(doc.content);
-      this.paperPageEl.innerHTML = initialHtml;
-      this.textareaEl.value = doc.content;
-    }
+    const trimmed = doc.content.trim();
+    const isHtml = trimmed.startsWith('<') || doc.format === 'docx';
+    const rendered = isHtml
+      ? (doc.format === 'docx' ? doc.content : sanitizeDocumentHtml(doc.content))
+      : this.markdownToInitialHtml(doc.content);
+    this.paperPageEl.innerHTML = rendered;
+    this.textareaEl.value = doc.content;
+    if (this.paperHeaderEl) this.paperHeaderEl.innerHTML = doc.headerHtml || '';
+    if (this.paperFooterEl) this.paperFooterEl.innerHTML = doc.footerHtml || '';
+    this.applyPaperLayout(doc.margin || 'normal', doc.orientation || 'portrait');
     this.updateStatusTelemetry();
     this.updateLineNumbers();
     this.renderSidebar();
   }
 
   private switchDocument(doc: VaultDocument): void {
+    this.vault.flushPersist();
     this.activeDoc = doc;
     this.loadDocumentToPaper(doc);
     this.showDocumentStatus();
@@ -1362,59 +945,40 @@ export class WriterApp {
   }
 
   private markdownToInitialHtml(md: string): string {
-    const lines = md.split('\n');
-    const htmlParts: string[] = [];
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed) {
-        htmlParts.push('<p><br></p>');
-      } else if (trimmed.startsWith('# ')) {
-        htmlParts.push(`<h1>${escapeHtml(trimmed.slice(2))}</h1>`);
-      } else if (trimmed.startsWith('## ')) {
-        htmlParts.push(`<h2>${escapeHtml(trimmed.slice(3))}</h2>`);
-      } else if (trimmed.startsWith('### ')) {
-        htmlParts.push(`<h3>${escapeHtml(trimmed.slice(4))}</h3>`);
-      } else if (trimmed.startsWith('> ')) {
-        htmlParts.push(`<blockquote>${escapeHtml(trimmed.slice(2))}</blockquote>`);
-      } else if (trimmed.startsWith('- ')) {
-        htmlParts.push(`<ul><li>${escapeHtml(trimmed.slice(2))}</li></ul>`);
-      } else {
-        htmlParts.push(`<p>${escapeHtml(trimmed)}</p>`);
-      }
-    }
-    return htmlParts.join('\n');
+    return md.split('\n').map(line => {
+      const t = line.trim();
+      if (!t) return '<p><br></p>';
+      if (t.startsWith('# ')) return `<h1>${escapeHtml(t.slice(2))}</h1>`;
+      if (t.startsWith('## ')) return `<h2>${escapeHtml(t.slice(3))}</h2>`;
+      if (t.startsWith('### ')) return `<h3>${escapeHtml(t.slice(4))}</h3>`;
+      if (t.startsWith('> ')) return `<blockquote>${escapeHtml(t.slice(2))}</blockquote>`;
+      if (t.startsWith('- ')) return `<ul><li>${escapeHtml(t.slice(2))}</li></ul>`;
+      return `<p>${escapeHtml(t)}</p>`;
+    }).join('\n');
   }
 
   public calculateA4PageCount(): number {
-    const isLandscape = this.paperOrientation === 'landscape';
-    let marginPx = 96;
-    if (this.paperMargin === 'narrow') marginPx = 48;
-    else if (this.paperMargin === 'wide') marginPx = 144;
-
-    const totalHeight = isLandscape ? 794 : 1123;
-    const printableHeight = Math.max(300, totalHeight - (marginPx * 2));
+    const marginPx = this.paperMargin === 'narrow' ? 48 : this.paperMargin === 'wide' ? 144 : 96;
+    const totalHeight = this.paperOrientation === 'landscape' ? 794 : 1123;
+    const printableHeight = Math.max(300, totalHeight - marginPx * 2);
     const contentHeight = this.paperPageEl?.scrollHeight || 0;
-
     let pageBreakCount = 0;
     if (this.paperPageEl) {
       const breaksByClass = this.paperPageEl.querySelectorAll?.('.medoc-page-break')?.length || 0;
       const breaksByAttr = this.paperPageEl.querySelectorAll?.('[data-page-break]')?.length || 0;
       pageBreakCount = Math.max(breaksByClass, breaksByAttr);
       if (pageBreakCount === 0 && this.paperPageEl.innerHTML) {
-        const matches = this.paperPageEl.innerHTML.match(/medoc-page-break/g);
-        pageBreakCount = matches ? matches.length : 0;
+        pageBreakCount = this.paperPageEl.innerHTML.match(/medoc-page-break/g)?.length || 0;
       }
     }
-    const basePages = Math.max(1, Math.ceil(contentHeight / printableHeight));
-    return basePages + pageBreakCount;
+    return Math.max(1, Math.ceil(contentHeight / printableHeight)) + pageBreakCount;
   }
 
   private updateStatusTelemetry(): void {
     const text = this.paperPageEl.textContent || '';
     const stats = computeDocumentStats(text);
-    const pages = this.calculateA4PageCount();
     const orientLabel = this.paperOrientation === 'landscape' ? 'แนวนอน' : 'แนวตั้ง';
-    this.statusPageCountEl.textContent = `A4 (${orientLabel}) · ${pages} หน้า`;
+    this.statusPageCountEl.textContent = `A4 (${orientLabel}) · ${this.calculateA4PageCount()} หน้า`;
     this.statusWordCountEl.textContent = `${stats.words.toLocaleString()} คำ`;
     this.statusCharCountEl.textContent = `${stats.characters.toLocaleString()} ตัวอักษร`;
     this.statusReadingTimeEl.textContent = `~${stats.readingTimeMinutes} นาที`;
@@ -1423,90 +987,53 @@ export class WriterApp {
 
   private updateLineNumbers(): void {
     const lines = this.textareaEl.value.split('\n').length;
-    let numbers = '';
-    for (let i = 1; i <= lines; i++) {
-      numbers += `${i}\n`;
-    }
-    this.gutterEl.textContent = numbers;
+    this.gutterEl.textContent = Array.from({ length: lines }, (_, i) => `${i + 1}\n`).join('');
   }
 
-  public destroy(): void {
-    this.paperResize?.disconnect();
-    if (this.renderDebounceTimer) {
-      clearTimeout(this.renderDebounceTimer);
-      this.renderDebounceTimer = null;
-    }
-  }
-
-  private triggerRender(immediate: boolean = false): void {
-    if (immediate) {
-      this.executeRender();
-    } else {
-      if (this.renderDebounceTimer) clearTimeout(this.renderDebounceTimer);
-      this.renderDebounceTimer = setTimeout(() => {
-        this.executeRender();
-      }, 40);
-    }
+  private triggerRender(immediate = false): void {
+    if (immediate) { void this.executeRender(); return; }
+    if (this.renderDebounceTimer) clearTimeout(this.renderDebounceTimer);
+    this.renderDebounceTimer = setTimeout(() => { void this.executeRender(); }, 40);
   }
 
   private async executeRender(): Promise<void> {
     if (typeof document === 'undefined') return;
-    const content = this.textareaEl.value;
-    const html = await renderMarkdown(content);
+    const html = await renderMarkdown(this.textareaEl.value);
     this.previewEl.innerHTML = html || '<p class="medoc-empty">การแสดงผลเอกสารจะปรากฏที่นี่</p>';
     this.renderSidebar();
   }
 
   private renderSidebar(): void {
-    if (typeof document === 'undefined') return;
-    const tabToc = document.getElementById('tab-toc');
-    const tabFiles = document.getElementById('tab-files');
-    tabToc?.setAttribute('aria-pressed', String(this.sidebarTab === 'toc'));
-    tabFiles?.setAttribute('aria-pressed', String(this.sidebarTab === 'files'));
+    this.sidebarPanel?.render({
+      tab: this.sidebarTab,
+      documents: this.vault.getDocuments(),
+      activeDocId: this.activeDoc.id,
+      paperPageEl: this.paperPageEl,
+      onSelectDoc: docId => {
+        const selected = this.vault.selectDocument(docId);
+        if (selected) this.switchDocument(selected);
+      },
+      onDeleteDoc: docId => {
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm('ยืนยันการลบเอกสารนี้จาก meDocs?')) return;
+        this.vault.deleteDocument(docId);
+        this.switchDocument(this.vault.getActiveDocument());
+      },
+    });
+  }
 
-    if (this.sidebarTab === 'toc') {
-      const headings: { line: number; level: number; text: string }[] = [];
-      const hNodes = this.paperPageEl.querySelectorAll('h1, h2, h3');
-      hNodes.forEach((h, idx) => {
-        const level = parseInt(h.tagName.charAt(1), 10);
-        headings.push({ line: idx + 1, level, text: h.textContent || '' });
-      });
-
-      if (headings.length === 0) {
-        this.sidebarContentEl.innerHTML = '<p class="medoc-empty">เพิ่มหัวข้อด้วย H1, H2 เพื่อดูโครงสร้างเอกสาร</p>';
-        return;
-      }
-
-      this.sidebarContentEl.innerHTML = headings.map(h => `
-        <button type="button" class="medoc-toc-item level-${Math.min(3, h.level)}" data-line="${h.line}">${escapeHtml(h.text)}</button>
-      `).join('');
-    } else {
-      const docs = this.vault.getDocuments();
-      this.sidebarContentEl.innerHTML = docs.map(doc => `
-        <div class="medoc-doc-list-item ${doc.id === this.activeDoc.id ? 'active' : ''}" data-doc-id="${escapeHtml(doc.id)}">
-          <button type="button" class="medoc-doc-open" ${doc.id === this.activeDoc.id ? 'aria-current="true"' : ''}>${escapeHtml(doc.name)}</button>
-          ${docs.length > 1 ? `<button type="button" class="btn-del-doc" aria-label="ลบ ${escapeHtml(doc.name)}">×</button>` : ''}
-        </div>
-      `).join('');
-
-      this.sidebarContentEl.querySelectorAll('.medoc-doc-list-item').forEach(el => {
-        el.addEventListener('click', (e) => {
-          const target = e.target as HTMLElement;
-          const docId = (el as HTMLElement).dataset?.docId || el.getAttribute?.('data-doc-id') || '';
-          if (!docId) return;
-          if (target.classList?.contains('btn-del-doc')) {
-            e.stopPropagation();
-            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm('ยืนยันการลบเอกสารนี้จาก meDocs?')) return;
-            this.vault.deleteDocument(docId);
-            this.switchDocument(this.vault.getActiveDocument());
-            return;
-          }
-          const selected = this.vault.selectDocument(docId);
-          if (selected) {
-            this.switchDocument(selected);
-          }
-        });
-      });
+  public destroy(): void {
+    this.vault.flushPersist();
+    this.paperResize?.disconnect();
+    if (this.renderDebounceTimer) { clearTimeout(this.renderDebounceTimer); this.renderDebounceTimer = null; }
+    if (typeof window !== 'undefined') window.removeEventListener?.('keydown', this.boundKeydown);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener?.('selectionchange', this.boundSelectionChange);
+      const printStyle = document.head ? document.getElementById('medoc-dynamic-print-page') : null;
+      printStyle?.parentNode?.removeChild?.(printStyle);
     }
+    this.floatingBar?.destroy();
+    this.findReplaceBar?.destroy();
+    this.sidebarPanel?.destroy();
+    this.modalManager?.destroy();
   }
 }

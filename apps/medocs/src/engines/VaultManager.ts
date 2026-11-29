@@ -4,7 +4,18 @@
  * 100% In-Device File System & Local Storage Persistence
  */
 
-import { parseDocxToHtml, exportHtmlToDocx } from './DocxEngine.js';
+import {
+  parseDocxPackage,
+  exportHtmlToDocx,
+  type ParsedDocxResult,
+  type DocxExportOptions,
+} from './DocxEngine.js';
+import { sanitizeDocumentHtml } from './HtmlSanitizer.js';
+
+type ParsedDocxPackageExtended = ParsedDocxResult & {
+  headerHtml?: string;
+  footerHtml?: string;
+};
 
 export type NativeSaveResult =
   | { status: 'saved'; path: string }
@@ -19,6 +30,10 @@ export interface VaultDocument {
   lastModified: number;
   isDirty: boolean;
   format?: 'markdown' | 'docx';
+  headerHtml?: string;
+  footerHtml?: string;
+  margin?: 'normal' | 'narrow' | 'wide';
+  orientation?: 'portrait' | 'landscape';
 }
 
 export interface RecoverySnapshot {
@@ -223,6 +238,8 @@ export class VaultManager {
   private documents: VaultDocument[] = [];
   private activeId: string = '';
   private inMemoryRecoveryJournal: Record<string, RecoverySnapshot> = {};
+  private persistTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingRecoveryDocIds = new Set<string>();
 
   constructor() {
     this.loadFromStorage();
@@ -346,9 +363,54 @@ export class VaultManager {
     }
   }
 
-  public saveRecoverySnapshot(docId: string, content: string, reason: 'autosave' | 'pre-import' | 'manual-backup' = 'autosave'): void {
+  public persistDebounced(delayMs: number = 400): void {
+    if (this.persistTimer !== null) {
+      clearTimeout(this.persistTimer);
+    }
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null;
+      this.flushPendingRecoverySnapshots();
+      this.persist();
+    }, delayMs);
+  }
+
+  public flushPersist(): void {
+    if (this.persistTimer !== null) {
+      clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
+    this.flushPendingRecoverySnapshots();
+    this.persist();
+  }
+
+  private flushPendingRecoverySnapshots(): void {
+    if (this.pendingRecoveryDocIds.size === 0) return;
+    const storage = this.getStorage();
+    if (storage) {
+      try {
+        const journalRaw = storage.getItem(STORAGE_KEY_RECOVERY);
+        const journal: Record<string, RecoverySnapshot> = journalRaw ? JSON.parse(journalRaw) : {};
+        for (const docId of this.pendingRecoveryDocIds) {
+          const snap = this.inMemoryRecoveryJournal[docId];
+          if (snap) {
+            journal[docId] = snap;
+          }
+        }
+        storage.setItem(STORAGE_KEY_RECOVERY, JSON.stringify(journal));
+      } catch {
+        // Quota or storage disabled
+      }
+    }
+    this.pendingRecoveryDocIds.clear();
+  }
+
+  private buildRecoverySnapshot(
+    docId: string,
+    content: string,
+    reason: 'autosave' | 'pre-import' | 'manual-backup' = 'autosave'
+  ): RecoverySnapshot {
     const doc = this.documents.find(d => d.id === docId);
-    const snapshot: RecoverySnapshot = {
+    return {
       id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       docId,
       name: doc?.name || 'Untitled.md',
@@ -356,7 +418,12 @@ export class VaultManager {
       timestamp: Date.now(),
       reason,
     };
+  }
+
+  public saveRecoverySnapshot(docId: string, content: string, reason: 'autosave' | 'pre-import' | 'manual-backup' = 'autosave'): void {
+    const snapshot = this.buildRecoverySnapshot(docId, content, reason);
     this.inMemoryRecoveryJournal[docId] = snapshot;
+    this.pendingRecoveryDocIds.delete(docId);
 
     const storage = this.getStorage();
     if (storage) {
@@ -420,6 +487,7 @@ export class VaultManager {
 
   public clearRecoverySnapshot(docId: string): void {
     delete this.inMemoryRecoveryJournal[docId];
+    this.pendingRecoveryDocIds.delete(docId);
     const storage = this.getStorage();
     if (storage) {
       try {
@@ -451,8 +519,8 @@ export class VaultManager {
       doc.isDirty = false;
     }
     this.activeId = doc.id;
-    this.persist();
     this.clearRecoverySnapshot(docId);
+    this.flushPersist();
     return true;
   }
 
@@ -476,7 +544,7 @@ export class VaultManager {
     };
     this.documents.push(backupDoc);
     this.saveRecoverySnapshot(id, doc.content, 'manual-backup');
-    this.persist();
+    this.flushPersist();
     return backupDoc;
   }
 
@@ -498,24 +566,29 @@ export class VaultManager {
     const doc = this.documents.find(d => d.id === id);
     if (doc) {
       this.activeId = id;
-      this.persist();
+      this.flushPersist();
       return doc;
     }
     return null;
   }
 
   public createDocument(name: string = 'Untitled.md', content: string = '# Untitled\n\n'): VaultDocument {
-    const cleanName = name.endsWith('.md') ? name : `${name}.md`;
+    const lowerName = name.toLowerCase();
+    const cleanName = (lowerName.endsWith('.md') || lowerName.endsWith('.docx'))
+      ? name
+      : `${name}.md`;
+    const format: 'markdown' | 'docx' = cleanName.toLowerCase().endsWith('.docx') ? 'docx' : 'markdown';
     const newDoc: VaultDocument = {
       id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       name: cleanName,
       content,
       lastModified: Date.now(),
       isDirty: false,
+      format,
     };
     this.documents.unshift(newDoc);
     this.activeId = newDoc.id;
-    this.persist();
+    this.flushPersist();
     return newDoc;
   }
 
@@ -535,9 +608,32 @@ export class VaultManager {
       doc.content = content;
       doc.lastModified = Date.now();
       doc.isDirty = true;
-      this.saveRecoverySnapshot(id, content, 'autosave');
-      this.persist();
+      this.inMemoryRecoveryJournal[id] = this.buildRecoverySnapshot(id, content, 'autosave');
+      this.pendingRecoveryDocIds.add(id);
+      this.persistDebounced();
     }
+  }
+
+  public updateDocumentLayout(
+    id: string,
+    layout: { margin?: 'normal' | 'narrow' | 'wide'; orientation?: 'portrait' | 'landscape' }
+  ): void {
+    const doc = this.documents.find(d => d.id === id);
+    if (!doc) return;
+    if (layout.margin !== undefined) doc.margin = layout.margin;
+    if (layout.orientation !== undefined) doc.orientation = layout.orientation;
+    doc.lastModified = Date.now();
+    this.flushPersist();
+  }
+
+  public updateDocumentHeaderFooter(id: string, headerHtml: string, footerHtml: string): void {
+    const doc = this.documents.find(d => d.id === id);
+    if (!doc) return;
+    doc.headerHtml = headerHtml;
+    doc.footerHtml = footerHtml;
+    doc.lastModified = Date.now();
+    doc.isDirty = true;
+    this.flushPersist();
   }
 
   public markSaved(id: string): void {
@@ -545,21 +641,22 @@ export class VaultManager {
     if (doc) {
       doc.isDirty = false;
       this.clearRecoverySnapshot(id);
-      this.persist();
+      this.flushPersist();
     }
   }
 
   public renameDocument(id: string, newName: string): void {
     const doc = this.documents.find(d => d.id === id);
     if (doc) {
-      if (newName.endsWith('.md') || newName.endsWith('.docx')) {
+      const lowerNew = newName.toLowerCase();
+      if (lowerNew.endsWith('.md') || lowerNew.endsWith('.docx')) {
         doc.name = newName;
       } else {
         const ext = doc.format === 'docx' ? '.docx' : '.md';
         doc.name = `${newName}${ext}`;
       }
       doc.lastModified = Date.now();
-      this.persist();
+      this.flushPersist();
     }
   }
 
@@ -572,7 +669,7 @@ export class VaultManager {
     if (this.activeId === id) {
       this.activeId = this.documents.length > 0 ? this.documents[0].id : '';
     }
-    this.persist();
+    this.flushPersist();
     return true;
   }
 
@@ -580,13 +677,16 @@ export class VaultManager {
     const isDocx = file.name.toLowerCase().endsWith('.docx');
     let content: string;
     let format: 'markdown' | 'docx' = 'markdown';
+    let parsedPkg: ParsedDocxPackageExtended | null = null;
 
     if (isDocx) {
       const buffer = await file.arrayBuffer();
-      content = await parseDocxToHtml(buffer);
+      parsedPkg = (await parseDocxPackage(buffer)) as ParsedDocxPackageExtended;
+      content = sanitizeDocumentHtml(parsedPkg.html);
       format = 'docx';
     } else {
-      content = await file.text();
+      const rawText = await file.text();
+      content = rawText.trimStart().startsWith('<') ? sanitizeDocumentHtml(rawText) : rawText;
     }
 
     const current = this.getActiveDocument();
@@ -595,18 +695,36 @@ export class VaultManager {
     }
     const doc = this.createDocument(file.name, content);
     doc.format = format;
-    this.persist();
+    if (parsedPkg) {
+      if (parsedPkg.margin) doc.margin = parsedPkg.margin;
+      if (parsedPkg.orientation) doc.orientation = parsedPkg.orientation;
+      if (parsedPkg.headerHtml !== undefined) doc.headerHtml = sanitizeDocumentHtml(parsedPkg.headerHtml);
+      if (parsedPkg.footerHtml !== undefined) doc.footerHtml = sanitizeDocumentHtml(parsedPkg.footerHtml);
+    }
+    this.flushPersist();
     return doc;
   }
 
   public async exportDocxFile(
     doc: VaultDocument,
     customHtml?: string,
-    options?: { margin?: 'normal' | 'narrow' | 'wide'; orientation?: 'portrait' | 'landscape' }
+    options?: {
+      margin?: 'normal' | 'narrow' | 'wide';
+      orientation?: 'portrait' | 'landscape';
+      headerHtml?: string;
+      footerHtml?: string;
+    }
   ): Promise<Uint8Array | null> {
     const htmlToExport = customHtml !== undefined ? customHtml : doc.content;
     const title = doc.name.replace(/\.[^.]+$/, '');
-    const bytes = await exportHtmlToDocx(htmlToExport, { title, ...options });
+    const exportOptions = {
+      title,
+      margin: options?.margin ?? doc.margin,
+      orientation: options?.orientation ?? doc.orientation,
+      headerHtml: options?.headerHtml ?? doc.headerHtml,
+      footerHtml: options?.footerHtml ?? doc.footerHtml,
+    } as DocxExportOptions & { headerHtml?: string; footerHtml?: string };
+    const bytes = await exportHtmlToDocx(htmlToExport, exportOptions);
 
     if (typeof window !== 'undefined' && window.document) {
       const blob = new Blob([bytes as any], {

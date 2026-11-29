@@ -213,4 +213,84 @@ describe('meDoc Studio — VaultManager', () => {
       expect(recents[i].lastModified).toBeGreaterThanOrEqual(recents[i + 1].lastModified);
     }
   });
+
+  it('preserves .docx and .md extensions in createDocument without double-extension bug', () => {
+    const docxDoc = vault.createDocument('Report.docx', '<p>DOCX</p>');
+    expect(docxDoc.name).toBe('Report.docx');
+    expect(docxDoc.format).toBe('docx');
+
+    const upperDocx = vault.createDocument('Untitled.DOCX', '<p>Upper</p>');
+    expect(upperDocx.name).toBe('Untitled.DOCX');
+    expect(upperDocx.format).toBe('docx');
+
+    const mdDoc = vault.createDocument('Notes.md', '# Notes');
+    expect(mdDoc.name).toBe('Notes.md');
+    expect(mdDoc.format).toBe('markdown');
+  });
+
+  it('updates document layout and header/footer metadata cleanly', () => {
+    const doc = vault.createDocument('Official.docx', '<p>Body</p>');
+    vault.updateDocumentLayout(doc.id, { margin: 'narrow', orientation: 'landscape' });
+    expect(doc.margin).toBe('narrow');
+    expect(doc.orientation).toBe('landscape');
+
+    vault.updateDocumentHeaderFooter(doc.id, '<p>Header</p>', '<p>Footer</p>');
+    expect(doc.headerHtml).toBe('<p>Header</p>');
+    expect(doc.footerHtml).toBe('<p>Footer</p>');
+    expect(doc.isDirty).toBe(true);
+  });
+
+  it('debounces localStorage persistence on updateDocumentContent and flushes via flushPersist()', () => {
+    const mockStore: Record<string, string> = {};
+    const origWindow = globalThis.window;
+    (globalThis as any).window = {
+      localStorage: {
+        getItem: (k: string) => mockStore[k] || null,
+        setItem: (k: string, v: string) => { mockStore[k] = v; },
+        removeItem: (k: string) => { delete mockStore[k]; },
+        clear: () => {},
+        key: () => null,
+        length: 0,
+      } as Storage,
+    };
+
+    try {
+      const localVault = new VaultManager();
+      const doc = localVault.createDocument('Debounced.docx', '<p>Initial</p>');
+      const beforeUpdate = mockStore['medocs_vault_documents'];
+      expect(beforeUpdate).toContain('Initial');
+
+      localVault.updateDocumentContent(doc.id, '<p>Pending Debounced Edit</p>');
+      // Before timer elapses or flushPersist, localStorage still has prior snapshot
+      expect(mockStore['medocs_vault_documents']).not.toContain('Pending Debounced Edit');
+      // In-memory recovery & content are immediately up to date
+      expect(localVault.getActiveDocument().content).toBe('<p>Pending Debounced Edit</p>');
+      expect(localVault.getRecoverySnapshot(doc.id)?.content).toBe('<p>Pending Debounced Edit</p>');
+
+      localVault.flushPersist();
+      expect(mockStore['medocs_vault_documents']).toContain('Pending Debounced Edit');
+      expect(mockStore['medocs_recovery_journal_v1']).toContain('Pending Debounced Edit');
+    } finally {
+      globalThis.window = origWindow;
+    }
+  });
+
+  it('sanitizes HTML-prefixed .md/.txt imports while preserving plain markdown imports', async () => {
+    const xssFile = {
+      name: 'untrusted.md',
+      text: async () => '<img src="x" onerror="alert(1)"><script>steal()</script><p>Safe body</p>',
+    } as unknown as File;
+    const sanitizedDoc = await vault.importFile(xssFile);
+    expect(sanitizedDoc.content).not.toContain('onerror');
+    expect(sanitizedDoc.content).not.toContain('<script');
+    expect(sanitizedDoc.content).toContain('<p>Safe body</p>');
+
+    const plainMd = '# Heading\n\nNormal text with `1 < 2`';
+    const mdFile = {
+      name: 'plain.md',
+      text: async () => plainMd,
+    } as unknown as File;
+    const plainDoc = await vault.importFile(mdFile);
+    expect(plainDoc.content).toBe(plainMd);
+  });
 });
