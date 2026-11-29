@@ -1913,7 +1913,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "medoc"
+name = "medocs"
 version = "1.0.0"
 dependencies = [
  "log",
