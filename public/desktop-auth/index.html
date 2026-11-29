@@ -1,23 +1,111 @@
 <!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="referrer" content="no-referrer">
-<title>meCraft Desktop Sign-In</title>
-<h1>Connecting to meCraft</h1>
-<p id="status" role="status">Sending the sign-in result to the Windows app…</p>
-<script>
-  const params = new URLSearchParams(location.search);
-  const port = params.get('port');
-  const state = params.get('desktop_state');
-  const code = params.get('code');
-  const cancelled = params.has('error');
-  history.replaceState(null, '', location.pathname);
-  if (/^[0-9]{1,5}$/.test(port ?? '') && +port > 0 && +port <= 65535 &&
-      /^[a-f0-9]{64}$/.test(state ?? '') && (cancelled || (code && code.length <= 1024))) {
-    const callback = new URL('http://127.0.0.1:' + port + '/callback');
-    callback.search = new URLSearchParams(cancelled ? { state, cancelled: '1' } : { state, code });
-    location.replace(callback.href);
-  } else {
-    document.querySelector('#status').textContent = 'Sign-in was cancelled or its result is missing. Return to meCraft and try again.';
-  }
-</script>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>meCraft · กำลังเข้าสู่ระบบ / Desktop Sign-In</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0d0f14;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    .card {
+      background: #161922;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 36px 32px;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+    }
+    .logo {
+      width: 56px;
+      height: 56px;
+      margin-bottom: 20px;
+      border-radius: 12px;
+    }
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin: 0 0 10px;
+      color: #fff;
+    }
+    p {
+      margin: 0 0 20px;
+      font-size: 0.92rem;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+    .spinner {
+      display: inline-block;
+      width: 28px;
+      height: 28px;
+      border: 3px solid rgba(212, 175, 55, 0.2);
+      border-top-color: #d4af37;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 16px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .btn-manual {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 18px;
+      background: #d4af37;
+      color: #000;
+      font-weight: 600;
+      font-size: 0.88rem;
+      border-radius: 8px;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="/branding/mecraft-suite.png" class="logo" alt="meCraft" onerror="this.style.display='none'">
+    <div class="spinner" id="spinner"></div>
+    <h1 id="title">กำลังเข้าสู่ระบบ meCraft</h1>
+    <p id="status">กำลังส่งผลการยืนยันตัวตนกลับไปยังโปรแกรมบน Windows…</p>
+    <a id="btn-manual" class="btn-manual" href="#">คลิกที่นี่เพื่อกลับสู่โปรแกรม</a>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const port = params.get('port');
+    const state = params.get('desktop_state');
+    const code = params.get('code');
+    const cancelled = params.has('error');
+    history.replaceState(null, '', location.pathname);
+
+    const titleEl = document.getElementById('title');
+    const statusEl = document.getElementById('status');
+    const spinnerEl = document.getElementById('spinner');
+    const btnManual = document.getElementById('btn-manual');
+
+    if (/^[0-9]{1,5}$/.test(port ?? '') && +port > 0 && +port <= 65535 &&
+        /^[a-f0-9]{64}$/.test(state ?? '') && (cancelled || (code && code.length <= 1024))) {
+      const callback = new URL('http://127.0.0.1:' + port + '/callback');
+      callback.search = new URLSearchParams(cancelled ? { state, cancelled: '1' } : { state, code });
+      btnManual.href = callback.href;
+      btnManual.style.display = 'inline-block';
+      location.replace(callback.href);
+    } else {
+      spinnerEl.style.display = 'none';
+      titleEl.textContent = 'การเข้าสู่ระบบถูกยกเลิก';
+      statusEl.textContent = 'ไม่พบรหัสยืนยันตัวตนหรือคำขอหมดอายุ กรุณากลับไปที่หน้าต่าง meCraft แล้วลองใหม่อีกครั้ง';
+    }
+  </script>
+</body>
+</html>

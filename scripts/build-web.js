@@ -187,6 +187,7 @@ if (fs.existsSync(publicDir)) {
 console.log('[build-web] Multi-app dist assembled:');
 console.log(`  - /           -> Launcher Web Hub (${fs.existsSync(path.join(distDir, 'index.html')) ? 'OK' : 'MISSING'})`);
 console.log(`  - /auth/      -> Auth Relay (${fs.existsSync(path.join(distDir, 'auth/index.html')) ? 'OK' : 'MISSING'})`);
+console.log(`  - /desktop-auth/ -> Desktop PKCE Relay (${fs.existsSync(path.join(distDir, 'desktop-auth/index.html')) ? 'OK' : 'MISSING'})`);
 console.log(`  - /downloads/ -> Downloads Hub (${fs.existsSync(path.join(distDir, 'downloads/index.html')) ? 'OK' : 'MISSING'})`);
 console.log(`  - /mepdf/     -> mePDF Studio (${fs.existsSync(path.join(distDir, 'mepdf/index.html')) ? 'OK' : 'MISSING'})`);
 console.log(`  - /mephoto/ -> mePhoto Studio (${fs.existsSync(path.join(distDir, 'mephoto/index.html')) ? 'OK' : 'MISSING'})`);
