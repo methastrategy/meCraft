@@ -120,22 +120,22 @@ flowchart TD
 
 | Local Folder (`meCraft-HUB/`) | Monorepo Source | Dedicated GitHub Repo | Sync Mode |
 |:---|:---|:---|:---|
-| `mecraft` (`mecraft-monorepo`) | `apps/mecraft-launcher` + `packages/*` | [`methastrategy/meCraft`](https://github.com/methastrategy/meCraft) | Primary Monorepo |
-| `mecrafts-website` | Built via `npm run deploy:website` | [`methastrategy/meCrafts-web`](https://github.com/methastrategy/meCrafts-web) | Web Deploy Repo |
-| `medocs` | `apps/medocs` | [`methastrategy/medocs`](https://github.com/methastrategy/medocs) | Subtree Mirror |
-| `meide` | `apps/meide` | [`methastrategy/meide`](https://github.com/methastrategy/meide) | Subtree Mirror |
-| `mepdf` | `apps/mepdf` | [`methastrategy/mepdf`](https://github.com/methastrategy/mepdf) | Subtree Mirror |
-| `mephoto` | `apps/mephoto` | [`methastrategy/mephoto`](https://github.com/methastrategy/mephoto) | Subtree Mirror |
-| `medrop` | `apps/medrop` | [`methastrategy/medrop`](https://github.com/methastrategy/medrop) | Subtree Mirror |
-| `mesheet` | `apps/mesheet` | [`methastrategy/mesheet`](https://github.com/methastrategy/mesheet) | Subtree Mirror |
-| `medeck` | `apps/medeck` | [`methastrategy/medeck`](https://github.com/methastrategy/medeck) | Subtree Mirror |
-| `mevector` | `apps/mevector` | [`methastrategy/mevector`](https://github.com/methastrategy/mevector) | Subtree Mirror |
-| `me3d` | `apps/me3d` | [`methastrategy/me3d`](https://github.com/methastrategy/me3d) | Subtree Mirror |
-| `meaudio` | `apps/meaudio` | [`methastrategy/meaudio`](https://github.com/methastrategy/meaudio) | Subtree Mirror |
-| `mefilm` | `apps/mefilm` | [`methastrategy/mefilm`](https://github.com/methastrategy/mefilm) | Subtree Mirror |
-| `melight` | `apps/melight` | [`methastrategy/melight`](https://github.com/methastrategy/melight) | Subtree Mirror |
-| `memotion` | `apps/memotion` | [`methastrategy/memotion`](https://github.com/methastrategy/memotion) | Subtree Mirror |
-| `medesign-studio` | `apps/medesign` | [`methastrategy/medesign-studio`](https://github.com/methastrategy/medesign-studio) | Subtree Mirror |
+| `meCraft/` | Root Monorepo (`apps/mecraft-launcher` + `packages/*`) | [`methastrategy/meCraft`](https://github.com/methastrategy/meCraft) | Primary Monorepo |
+| `mecrafts-website/` | Built via `npm run deploy:website` | [`methastrategy/meCrafts-web`](https://github.com/methastrategy/meCrafts-web) | Web Deploy Repo |
+| `meDocs/` | `apps/medocs` | [`methastrategy/meDocs`](https://github.com/methastrategy/meDocs) | Subtree Mirror |
+| `meIde/` | `apps/meide` | [`methastrategy/meIde`](https://github.com/methastrategy/meIde) | Subtree Mirror |
+| `mePdf/` | `apps/mepdf` | [`methastrategy/mePdf`](https://github.com/methastrategy/mePdf) | Subtree Mirror |
+| `mePhoto/` | `apps/mephoto` | [`methastrategy/mePhoto`](https://github.com/methastrategy/mePhoto) | Subtree Mirror |
+| `meDrop/` | `apps/medrop` | [`methastrategy/meDrop`](https://github.com/methastrategy/meDrop) | Subtree Mirror |
+| `meSheet/` | `apps/mesheet` | [`methastrategy/meSheet`](https://github.com/methastrategy/meSheet) | Subtree Mirror |
+| `meDeck/` | `apps/medeck` | [`methastrategy/meDeck`](https://github.com/methastrategy/meDeck) | Subtree Mirror |
+| `meVector/` | `apps/mevector` | [`methastrategy/meVector`](https://github.com/methastrategy/meVector) | Subtree Mirror |
+| `me3D/` | `apps/me3d` | [`methastrategy/me3D`](https://github.com/methastrategy/me3D) | Subtree Mirror |
+| `meAudio/` | `apps/meaudio` | [`methastrategy/meAudio`](https://github.com/methastrategy/meAudio) | Subtree Mirror |
+| `meFilm/` | `apps/mefilm` | [`methastrategy/meFilm`](https://github.com/methastrategy/meFilm) | Subtree Mirror |
+| `meLight/` | `apps/melight` | [`methastrategy/meLight`](https://github.com/methastrategy/meLight) | Subtree Mirror |
+| `meMotion/` | `apps/memotion` | [`methastrategy/meMotion`](https://github.com/methastrategy/meMotion) | Subtree Mirror |
+| `meDesign/` | `apps/medesign` | [`methastrategy/meDesign`](https://github.com/methastrategy/meDesign) | Subtree Mirror |
 
 ---
 

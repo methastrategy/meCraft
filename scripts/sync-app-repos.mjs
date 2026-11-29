@@ -8,20 +8,20 @@ const __dirname = path.dirname(__filename);
 const rootDir = fs.realpathSync(path.resolve(__dirname, '..'));
 
 export const APP_REPO_MAP = [
-  { appDir: 'apps/medocs', repo: 'methastrategy/medocs', localHubFolder: 'medocs', note: 'Renamed from medoc to meDocs/medocs (with medoc aliases)' },
-  { appDir: 'apps/meide', repo: 'methastrategy/meide', localHubFolder: 'meide' },
-  { appDir: 'apps/mepdf', repo: 'methastrategy/mepdf', localHubFolder: 'mepdf' },
-  { appDir: 'apps/mephoto', repo: 'methastrategy/mephoto', localHubFolder: 'mephoto' },
-  { appDir: 'apps/medrop', repo: 'methastrategy/medrop', localHubFolder: 'medrop' },
-  { appDir: 'apps/mesheet', repo: 'methastrategy/mesheet', localHubFolder: 'mesheet' },
-  { appDir: 'apps/medeck', repo: 'methastrategy/medeck', localHubFolder: 'medeck' },
-  { appDir: 'apps/mevector', repo: 'methastrategy/mevector', localHubFolder: 'mevector' },
-  { appDir: 'apps/me3d', repo: 'methastrategy/me3d', localHubFolder: 'me3d' },
-  { appDir: 'apps/meaudio', repo: 'methastrategy/meaudio', localHubFolder: 'meaudio' },
-  { appDir: 'apps/mefilm', repo: 'methastrategy/mefilm', localHubFolder: 'mefilm' },
-  { appDir: 'apps/melight', repo: 'methastrategy/melight', localHubFolder: 'melight' },
-  { appDir: 'apps/memotion', repo: 'methastrategy/memotion', localHubFolder: 'memotion' },
-  { appDir: 'apps/medesign', repo: 'methastrategy/medesign-studio', localHubFolder: 'medesign-studio', note: 'Uses medesign-studio to avoid collision with existing methastrategy/medesign' },
+  { appDir: 'apps/medocs', repo: 'methastrategy/meDocs', localHubFolder: 'meDocs', note: 'Renamed from medoc to meDocs (with medoc aliases)' },
+  { appDir: 'apps/meide', repo: 'methastrategy/meIde', localHubFolder: 'meIde' },
+  { appDir: 'apps/mepdf', repo: 'methastrategy/mePdf', localHubFolder: 'mePdf' },
+  { appDir: 'apps/mephoto', repo: 'methastrategy/mePhoto', localHubFolder: 'mePhoto' },
+  { appDir: 'apps/medrop', repo: 'methastrategy/meDrop', localHubFolder: 'meDrop' },
+  { appDir: 'apps/mesheet', repo: 'methastrategy/meSheet', localHubFolder: 'meSheet' },
+  { appDir: 'apps/medeck', repo: 'methastrategy/meDeck', localHubFolder: 'meDeck' },
+  { appDir: 'apps/mevector', repo: 'methastrategy/meVector', localHubFolder: 'meVector' },
+  { appDir: 'apps/me3d', repo: 'methastrategy/me3D', localHubFolder: 'me3D' },
+  { appDir: 'apps/meaudio', repo: 'methastrategy/meAudio', localHubFolder: 'meAudio' },
+  { appDir: 'apps/mefilm', repo: 'methastrategy/meFilm', localHubFolder: 'meFilm' },
+  { appDir: 'apps/melight', repo: 'methastrategy/meLight', localHubFolder: 'meLight' },
+  { appDir: 'apps/memotion', repo: 'methastrategy/meMotion', localHubFolder: 'meMotion' },
+  { appDir: 'apps/medesign', repo: 'methastrategy/meDesign', localHubFolder: 'meDesign' },
 ];
 
 function parseArgs(argv) {
