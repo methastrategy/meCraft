@@ -52,6 +52,7 @@ export const OFFICIAL_STUDIOS: Record<string, string> = {
   metexture: 'meTexture Studio',
   mematerial: 'meMaterial Studio',
   meani: 'meAni Studio',
+  merea: 'meRea Studio',
 };
 
 export const PRO_TIERS = new Set<SubscriptionTier>([
@@ -166,6 +167,8 @@ export function calculateEntitlements(params: {
   };
 }
 
+const NATIVE_HMAC_SHA256_RE = /^[0-9a-f]{64}$/;
+
 /**
  * Check if the cached entitlements are valid for offline usage
  */
@@ -174,9 +177,15 @@ export function isEntitlementsOfflineValid(
   now = Date.now(),
 ): boolean {
   if (!entitlements || !entitlements.userId) return false;
+  if (entitlements.isOfflineValid === false) return false;
   if (now > entitlements.offlineGraceUntil) return false;
 
-  // Verify signature integrity
+  // Native desktop SQLite vault writes a 64-char hex HMAC-SHA256 verified in Rust (`account_storage.rs`).
+  if (entitlements.signature && NATIVE_HMAC_SHA256_RE.test(entitlements.signature)) {
+    return entitlements.isOfflineValid === true;
+  }
+
+  // Verify browser-side digest integrity
   const expectedSig = computeEntitlementsDigest({
     userId: entitlements.userId,
     email: entitlements.email,

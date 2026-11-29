@@ -23,7 +23,8 @@ describe('Entitlements Engine (@mecraft/core-bridge)', () => {
     expect(entitlements.storageLimitBytes).toBe(104857600); // 100 MB
     expect(entitlements.isOfflineValid).toBe(true);
 
-    // All 18 studios are launchable
+    // All 19 studios are launchable
+    expect(Object.keys(OFFICIAL_STUDIOS)).toHaveLength(19);
     for (const studioId of Object.keys(OFFICIAL_STUDIOS)) {
       expect(entitlements.studios[studioId]).toBeDefined();
       expect(entitlements.studios[studioId].unlocked).toBe(true);
@@ -89,6 +90,37 @@ describe('Entitlements Engine (@mecraft/core-bridge)', () => {
     // Tampered tier from free to lifetime
     const tampered = { ...entitlements, tier: 'lifetime' as any };
     expect(isEntitlementsOfflineValid(tampered)).toBe(false);
+  });
+
+  it('accepts Rust-verified 64-char hex HMAC-SHA256 vault entitlements and rejects isOfflineValid=false', () => {
+    const now = 1700000000000;
+    const base = calculateEntitlements({
+      userId: 'usr_native_hmac',
+      email: 'native@mecraft.dev',
+      tier: 'pro_yearly',
+      syncedAt: now,
+      offlineGraceDays: 30,
+    });
+
+    const nativeVerified = {
+      ...base,
+      signature: '5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843',
+      isOfflineValid: true,
+    };
+    const withinGrace = now + 5 * 24 * 3600 * 1000;
+    expect(isEntitlementsOfflineValid(nativeVerified, withinGrace)).toBe(true);
+    expect(hasStudioAccess(nativeVerified, 'mepdf', withinGrace)).toBe(true);
+    expect(hasFeatureAccess(nativeVerified, 'feature:4k_render', withinGrace)).toBe(true);
+
+    // Rust rejected MAC -> isOfflineValid = false must fail closed
+    const nativeTampered = { ...nativeVerified, isOfflineValid: false };
+    expect(isEntitlementsOfflineValid(nativeTampered, withinGrace)).toBe(false);
+    expect(hasStudioAccess(nativeTampered, 'mepdf', withinGrace)).toBe(false);
+    expect(hasFeatureAccess(nativeTampered, 'feature:4k_render', withinGrace)).toBe(false);
+
+    // Even with a matching JS digest, explicit isOfflineValid = false must fail closed
+    const jsInvalid = { ...base, isOfflineValid: false };
+    expect(isEntitlementsOfflineValid(jsInvalid, withinGrace)).toBe(false);
   });
 
   it('correctly formats storage quota strings', () => {
