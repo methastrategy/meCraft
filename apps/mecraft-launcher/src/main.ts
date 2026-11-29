@@ -149,14 +149,14 @@ const PORTAL_I18N: Record<'en' | 'th', PortalTranslations> = {
     brandTitle: 'meCrafts',
     brandSubtitle: 'Official Creative Suite',
     headerCta: 'Download Windows Installer',
-    heroTitle: 'The Private-First 18 Creative Studios Suite for Windows',
+    heroTitle: 'The Private-First 19 Creative Studios Suite for Windows',
     heroSubtitle: 'Purpose-Built Creative Studios & Desktop Tools with 100% Client-Side Local Execution, Real File Processing, and Complete In-Device Privacy — All Free, Forever.',
     heroBadge1: '100% In-Device Privacy',
     heroBadge2: 'Zero Telemetry',
     heroBadge3: 'Open-Source',
     heroBadge4: 'Native Windows Performance',
     heroCta1: 'Download Windows 64-bit Installer',
-    heroCta2: 'Explore All 18 Studios ↓',
+    heroCta2: 'Explore All 19 Studios ↓',
     searchPlaceholder: 'Search programs, features, file types…',
     filterAll: 'All (18)',
     filterDocument: 'Document (4)',
@@ -176,7 +176,7 @@ const PORTAL_I18N: Record<'en' | 'th', PortalTranslations> = {
     col2Title: 'meCrafts Private-First',
     specsTitle: 'Technical Specifications',
     specsSubtitle: 'Built for Windows. Engineered for speed.',
-    footerTagline: 'The Private-First AI IDE & 18 Creative Studios Suite for Windows',
+    footerTagline: 'The Private-First AI IDE & 19 Creative Studios Suite for Windows',
     footerCopyright: '© 2024 MeStrategy. Open-Source under MIT License.',
     appsCount: '18 Apps',
     signInBtn: 'Sign In',
@@ -198,14 +198,14 @@ const PORTAL_I18N: Record<'en' | 'th', PortalTranslations> = {
     brandTitle: 'meCrafts',
     brandSubtitle: 'ชุดโปรแกรมสร้างสรรค์ทางการ',
     headerCta: 'ดาวน์โหลด meCraft (.exe)',
-    heroTitle: 'ชุด 18 สตูดิโอสร้างสรรค์ที่ให้ความเป็นส่วนตัว 100% สำหรับ Windows',
+    heroTitle: 'ชุด 19 สตูดิโอสร้างสรรค์ที่ให้ความเป็นส่วนตัว 100% สำหรับ Windows',
     heroSubtitle: 'ชุดสตูดิโอสร้างสรรค์และเครื่องมือเฉพาะทางระดับเวิลด์คลาส ประมวลผลบนเครื่อง 100% ทำงานกับไฟล์จริง และรักษาความเป็นส่วนตัวสูงสุด — ทำงานออฟไลน์สมบูรณ์แบบ ฟรีตลอดชีพ',
     heroBadge1: 'ความเป็นส่วนตัว 100%',
     heroBadge2: 'ไม่มีการเก็บข้อมูล',
     heroBadge3: 'Open-Source',
     heroBadge4: 'ประสิทธิภาพ Windows จริง',
     heroCta1: 'ดาวน์โหลดตัวติดตั้ง Windows 64 บิต',
-    heroCta2: 'สำรวจโปรแกรมทั้ง 18 ตัว ↓',
+    heroCta2: 'สำรวจสตูดิโอทั้ง 19 ตัว ↓',
     searchPlaceholder: 'ค้นหาโปรแกรม ฟีเจอร์ ประเภทไฟล์…',
     filterAll: 'ทั้งหมด (18)',
     filterDocument: 'เอกสาร (4)',
@@ -271,15 +271,15 @@ export const RELEASE_BINARIES: ReleaseBinaryItem[] = [
     id: 'mecraft-suite',
     name: 'meCraft Installer',
     category: { en: 'All-in-One Creative & Document Suite', th: 'ชุดโปรแกรมสร้างสรรค์และจัดการเอกสารครบวงจร' },
-    version: '1.0.12',
+    version: '1.0.13',
     releaseDate: { en: 'Check the download page', th: 'ตรวจสอบบนหน้าดาวน์โหลด' },
-    fileName: 'meCraft_1.0.12_x64-setup.exe',
-    fileSize: '90.9 MB',
+    fileName: 'meCraft_1.0.13_x64-setup.exe',
+    fileSize: '91.6 MB',
     downloadUrl: SUITE_DOWNLOAD_URL,
     isSuite: true,
     status: 'active',
     architecture: 'Windows 11 / 10 (64-bit x64)',
-    sha256: '0f3b6ffdda050bf8ef498b89c964e59b8202623ca4f5112f8f21b269b38125a2',
+    sha256: 'c2b398f134f7ee2a5d4582ff5f925483660f0861dcaa24c8ef6d7baf3302b7f3',
     accentColor: '#d4af37',
     glowColor: 'rgba(212, 175, 55, 0.4)',
     highlights: {
@@ -295,14 +295,14 @@ export const RELEASE_BINARIES: ReleaseBinaryItem[] = [
     },
     name: 'mePDF Studio Pro Standalone',
     category: { en: 'Document Engineering & PDF Lab', th: 'วิศวกรรมเอกสารและสตูดิโอ PDF' },
-    version: 'v1.0.0',
-    releaseDate: { en: 'Nov 23, 2026', th: '23 พ.ย. 2026' },
+    version: 'v1.0.4',
+    releaseDate: { en: 'Catalog v2 Verified', th: 'ยืนยันบน Catalog v2' },
     fileName: 'mepdf.exe',
-    fileSize: '30.8 MB',
-    downloadUrl: 'https://github.com/methastrategy/meCraft/releases/download/v1.0.0/mepdf.exe',
+    fileSize: '104.8 MB',
+    downloadUrl: 'https://github.com/methastrategy/meCraft/releases/download/v1.0.4/mepdf.exe',
     status: 'active',
     architecture: 'Windows 11 / 10 (64-bit x64) · Tauri v2 Native',
-    sha256: '8a4d1f2e9c5b7a0d...ed25519_verified',
+    sha256: 'f6cbc80ecd1ba41a7b348811d4384be173de2b58a004b1f930588e3d9ae2adf5',
     accentColor: '#3b82f6',
     glowColor: 'rgba(59, 130, 246, 0.4)',
     highlights: {
@@ -318,14 +318,14 @@ export const RELEASE_BINARIES: ReleaseBinaryItem[] = [
     },
     name: 'mePhoto Studio Darkroom Standalone',
     category: { en: 'Darkroom RAW & Color Lab', th: 'ห้องมืดตกแต่งภาพ RAW และเกรดสี' },
-    version: 'v1.0.0',
-    releaseDate: { en: 'Nov 23, 2026', th: '23 พ.ย. 2026' },
+    version: 'v1.0.4',
+    releaseDate: { en: 'Catalog v2 Verified', th: 'ยืนยันบน Catalog v2' },
     fileName: 'mephoto.exe',
-    fileSize: '22.7 MB',
-    downloadUrl: 'https://github.com/methastrategy/meCraft/releases/download/v1.0.0/mephoto.exe',
+    fileSize: '97.4 MB',
+    downloadUrl: 'https://github.com/methastrategy/meCraft/releases/download/v1.0.4/mephoto.exe',
     status: 'active',
     architecture: 'Windows 11 / 10 (64-bit x64) · WebAssembly & OpenCV',
-    sha256: '7b2c5e8d1a4f0c9e...ed25519_verified',
+    sha256: 'cf2dcded04edf2b4120c67a9c2eb58010e8fa51c1c4c229927dadf41d8927cad',
     accentColor: '#06b6d4',
     glowColor: 'rgba(6, 182, 212, 0.4)',
     highlights: {
@@ -339,16 +339,16 @@ export const RELEASE_BINARIES: ReleaseBinaryItem[] = [
       th: 'ม้านิลมังกร (Ma Nil Mangkon)',
       en: 'Ma Nil Mangkon — Swift Dragon-Horse & Radial Wheel',
     },
-    name: 'meDrop Utility Standalone',
+    name: 'meDrop Utility (Web & Suite)',
     category: { en: 'Direct LAN Transfer & PDF Squeezer', th: 'ส่งไฟล์ความเร็วสูงข้าม LAN และบีบอัด PDF' },
     version: 'v1.0.0',
-    releaseDate: { en: 'Nov 23, 2026', th: '23 พ.ย. 2026' },
-    fileName: 'meDrop.exe',
-    fileSize: '18.5 MB',
-    downloadUrl: 'https://github.com/methastrategy/meCraft/releases/download/v1.0.0/meDrop.exe',
+    releaseDate: { en: 'Web Studio Ready', th: 'พร้อมใช้งานบนเว็บ' },
+    fileName: 'Web App (/medrop/)',
+    fileSize: 'Web Instant',
+    downloadUrl: 'https://mecrafts.vercel.app/medrop/',
     status: 'active',
-    architecture: 'Windows 11 / 10 (64-bit x64) · Rust TCP Zero-Copy',
-    sha256: '6c3d9a0f4e2b8c1d...ed25519_verified',
+    architecture: 'WebAssembly · Zero-Install Browser Studio',
+    sha256: 'Web-Delivered (No Standalone Binary)',
     accentColor: '#10b981',
     glowColor: 'rgba(16, 185, 129, 0.4)',
     highlights: {
@@ -515,10 +515,10 @@ export const SHOWCASE_APPS: ShowcaseApp[] = [
       th: 'รวม/แยก PDF, ค็อกพิทหน้าเพจแบบ Visual, บีบอัดแบบไม่สูญเสียคุณภาพ, เข้ารหัส AES-256 และฉีด OCR Text เพื่อค้นหา',
     },
     status: 'active',
-    version: 'v1.0.0',
+    version: 'v1.0.4',
     exeName: 'mepdf.exe',
-    exeSize: '~30.8 MB',
-    downloadUrl: 'https://github.com/methastrategy/meCraft/releases/download/v1.0.0/mepdf.exe',
+    exeSize: '104.8 MB',
+    downloadUrl: 'https://github.com/methastrategy/meCraft/releases/download/v1.0.4/mepdf.exe',
     suiteDownloadUrl: SUITE_DOWNLOAD_URL,
     artcraftEquivalent: 'storytold/pdfcraft',
     industryCounterpart: { en: 'Adobe Acrobat Pro Alternative', th: 'ทางเลือกแทน Adobe Acrobat Pro' },
@@ -569,10 +569,10 @@ export const SHOWCASE_APPS: ShowcaseApp[] = [
       th: 'ปรับมุมมอง 4 จุด Homography, กำจัดเงาด้วย Otsu Binarization ท้องถิ่น, เพิ่มความสวยงามเอกสารด้วย Magic Color และ Darkroom ปรับ RAW 16-bit',
     },
     status: 'active',
-    version: 'v1.0.0',
+    version: 'v1.0.4',
     exeName: 'mephoto.exe',
-    exeSize: '~22.7 MB',
-    downloadUrl: 'https://github.com/methastrategy/meCraft/releases/download/v1.0.0/mephoto.exe',
+    exeSize: '97.4 MB',
+    downloadUrl: 'https://github.com/methastrategy/meCraft/releases/download/v1.0.4/mephoto.exe',
     suiteDownloadUrl: SUITE_DOWNLOAD_URL,
     artcraftEquivalent: 'storytold/photocraft',
     industryCounterpart: { en: 'Adobe Photoshop Alternative', th: 'ทางเลือกแทน Adobe Photoshop' },
@@ -624,9 +624,9 @@ export const SHOWCASE_APPS: ShowcaseApp[] = [
     },
     status: 'active',
     version: 'v1.0.0',
-    exeName: 'meDrop.exe',
-    exeSize: '~18.5 MB',
-    downloadUrl: 'https://github.com/methastrategy/meCraft/releases/download/v1.0.0/meDrop.exe',
+    exeName: 'Web App',
+    exeSize: 'Web Instant',
+    downloadUrl: 'https://mecrafts.vercel.app/medrop/',
     suiteDownloadUrl: SUITE_DOWNLOAD_URL,
     artcraftEquivalent: 'storytold/craft-anything',
     industryCounterpart: { en: 'Zero-Window Radial Converter HUD', th: 'วงแหวนเรเดียลแปลงไฟล์ใน RAM ทันที' },
@@ -1808,7 +1808,7 @@ Open and edit text files, markdown documents, configurations, and source code wi
 - **Live Split Markdown Preview**: Real-time KaTeX math rendering and GitHub-flavored formatting.
 - **Embedded AI Copilot**: 100% In-Device RAM analysis, summarization, and refactoring assistance.
 - **Integrated Terminal**: Quick in-browser command execution and studio orchestration.
-- **18 Standalone Studios**: Access mePDF, mePhoto, meDoc, meVector, me3D, and more via the **📦 Studios** tab.
+- **19 Standalone Studios**: Access mePDF, mePhoto, meDocs, meVector, me3D, and more via the **📦 Studios** tab.
 
 ## ⌨️ Quick Keyboard Shortcuts
 | Action | Shortcut |
@@ -2261,7 +2261,7 @@ console.log(initializeStudio(pdfStudio));`,
       await delay(stepDuration);
       this.steamUpdateProgress = 32;
       this.steamUpdateStep = 2;
-      this.steamUpdateStatus = this.lang === 'th' ? 'กำลังตรวจสอบความสมบูรณ์ของ 18 สตูดิโอ...' : 'Verifying local packages and 18 Studios...';
+      this.steamUpdateStatus = this.lang === 'th' ? 'กำลังตรวจสอบความสมบูรณ์ของ 19 สตูดิโอ...' : 'Verifying local packages and 19 Studios...';
       this.steamUpdateSubstatus = 'SHA-256 package signature verification in progress...';
       this.steamUpdateSpeed = '3.4 MB/s';
       this.steamUpdateLogs.push(`[${new Date().toLocaleTimeString()}] Handshake established. Validating package manifests...`);
@@ -2285,7 +2285,7 @@ console.log(initializeStudio(pdfStudio));`,
       this.steamUpdateProgress = 72;
       this.steamUpdateStep = 3;
       this.steamUpdateStatus = this.lang === 'th' ? 'กำลังเทียบเวอร์ชันโมดูลและสิทธิการใช้งาน...' : 'Validating module signatures & offline licenses...';
-      this.steamUpdateSubstatus = '18 / 18 Studios verified clean. Zero telemetry.';
+      this.steamUpdateSubstatus = '19 / 19 Studios verified clean. Zero telemetry.';
       this.steamUpdateSpeed = '2.9 MB/s';
       this.steamUpdateLogs.push(`[${new Date().toLocaleTimeString()}] Local manifests verified: meIDE, mePDF, mePhoto, meDoc, meVector, me3D... OK`);
       this.render();
@@ -3878,7 +3878,7 @@ console.log(initializeStudio(pdfStudio));`,
             ${this.lang === 'th' ? 'ไว้ภายหลัง (Later)' : 'Later'}
           </button>
           <a href="${downloadUrl}" class="btn-auth-submit" id="btn-update-now" style="background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px; flex: 2; font-weight: 600;">
-            <span>↓ ${this.lang === 'th' ? 'ดาวน์โหลด MSI เพื่อติดตั้งเอง' : 'Download MSI to install'}</span>
+            <span>↓ ${this.lang === 'th' ? 'ดาวน์โหลดตัวติดตั้ง (.exe) เพื่อติดตั้งเอง' : 'Download Windows Installer (.exe)'}</span>
           </a>
         </div>
       </div>
@@ -3930,12 +3930,12 @@ console.log(initializeStudio(pdfStudio));`,
         
         <div class="settings-group">
           <label class="settings-label" for="input-old-pwd">${isTh ? 'รหัสผ่านปัจจุบัน' : 'Current Password'}</label>
-          <input type="password" id="input-old-pwd" class="settings-input" placeholder="••••••••" />
+          <input type="password" id="input-old-pwd" class="settings-input" autocomplete="current-password" placeholder="••••••••" />
         </div>
 
         <div class="settings-group">
           <label class="settings-label" for="input-new-pwd">${isTh ? 'รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)' : 'New Password (min 6 chars)'}</label>
-          <input type="password" id="input-new-pwd" class="settings-input" placeholder="••••••••" />
+          <input type="password" id="input-new-pwd" class="settings-input" autocomplete="new-password" placeholder="••••••••" />
         </div>
 
         <div style="margin-top: 4px;">
@@ -4030,7 +4030,7 @@ console.log(initializeStudio(pdfStudio));`,
         </div>
 
         <div class="settings-group" style="margin-top: 10px;">
-          <label class="settings-label">${isTh ? 'สิทธิ์การเข้าถึงสตูดิโอ (18 Creative Studios)' : 'Studio Licenses (18 Creative Studios)'}</label>
+          <label class="settings-label">${isTh ? 'สิทธิ์การเข้าถึงสตูดิโอ (19 Creative Studios)' : 'Studio Licenses (19 Creative Studios)'}</label>
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 4px; max-height: 220px; overflow-y: auto;">
             ${Object.entries(OFFICIAL_STUDIOS).map(([id, name]) => `
               <div style="font-size: 11.5px; padding: 6px 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
@@ -6504,7 +6504,7 @@ console.log(initializeStudio(pdfStudio));`,
         </div>
         <nav class="footer-links" aria-label="Footer links">
           <a href="https://github.com/methastrategy/meCraft" target="_blank" rel="noopener noreferrer" class="footer-link">GitHub Repository</a>
-          <a href="https://github.com/methastrategy/meCraft/releases" target="_blank" rel="noopener noreferrer" class="footer-link">Releases (v1.0.0)</a>
+          <a href="https://github.com/methastrategy/meCraft/releases" target="_blank" rel="noopener noreferrer" class="footer-link">Releases</a>
           <a href="./downloads" class="footer-link" id="footer-btn-open-downloads">${this.lang === 'th' ? 'ดาวน์โหลด meCraft' : 'Download meCraft'}</a>
           <a href="https://github.com/methastrategy/meCraft/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="footer-link">MIT License</a>
           ${!this.currentSession ? `
@@ -7723,7 +7723,7 @@ console.log(initializeStudio(pdfStudio));`,
       case 'help':
         this.ideTerminalHistory.push('Available commands:');
         this.ideTerminalHistory.push('  help              - List all available terminal commands');
-        this.ideTerminalHistory.push('  studios / ls      - List all 18 standalone creative studios');
+        this.ideTerminalHistory.push('  studios / ls      - List all 19 standalone creative studios');
         this.ideTerminalHistory.push('  run <studio_id>   - Launch a studio (e.g. run mepdf, run mephoto)');
         this.ideTerminalHistory.push('  clear             - Clear terminal screen output');
         this.ideTerminalHistory.push('  version           - Display meCraft IDE build and platform info');

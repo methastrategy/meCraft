@@ -64,7 +64,9 @@ export const DEFAULT_FREE_STORAGE_LIMIT = 104857600; // 100 MB
 export const DEFAULT_PRO_STORAGE_LIMIT = 10737418240; // 10 GB
 
 /**
- * Generate a deterministic SHA-256 hash or simple digest for tamper checking in JS/browser
+ * Generate a lightweight synchronous integrity digest for browser-side claim checks.
+ * Cryptographic HMAC-SHA256 verification is enforced by the native Rust SQLite vault
+ * (`account_storage.rs`) using a machine-bound key.
  */
 export function computeEntitlementsDigest(claims: {
   userId: string;

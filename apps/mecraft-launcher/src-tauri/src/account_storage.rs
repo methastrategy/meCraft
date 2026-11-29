@@ -58,6 +58,80 @@ fn derive_machine_key() -> [u8; 32] {
     key
 }
 
+fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
+    const BLOCK_SIZE: usize = 64;
+    let mut key_block = [0u8; BLOCK_SIZE];
+    if key.len() > BLOCK_SIZE {
+        let hashed = Sha256::digest(key);
+        key_block[..32].copy_from_slice(&hashed);
+    } else {
+        key_block[..key.len()].copy_from_slice(key);
+    }
+
+    let mut o_key_pad = [0x5cu8; BLOCK_SIZE];
+    let mut i_key_pad = [0x36u8; BLOCK_SIZE];
+    for i in 0..BLOCK_SIZE {
+        o_key_pad[i] ^= key_block[i];
+        i_key_pad[i] ^= key_block[i];
+    }
+
+    let mut inner = Sha256::new();
+    inner.update(&i_key_pad);
+    inner.update(message);
+    let inner_hash = inner.finalize();
+
+    let mut outer = Sha256::new();
+    outer.update(&o_key_pad);
+    outer.update(&inner_hash);
+    let result = outer.finalize();
+
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&result);
+    out
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut s = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        s.push(HEX[(b >> 4) as usize] as char);
+        s.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    s
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn append_len_prefixed(buf: &mut Vec<u8>, bytes: &[u8]) {
+    buf.extend_from_slice(&(bytes.len() as u64).to_be_bytes());
+    buf.extend_from_slice(bytes);
+}
+
+pub fn compute_entitlements_mac(payload: &AccountEntitlementsPayload, key: &[u8; 32]) -> String {
+    let mut msg = Vec::with_capacity(256);
+    msg.extend_from_slice(b"mecraft-entitlements-mac-v1");
+    append_len_prefixed(&mut msg, payload.user_id.as_bytes());
+    append_len_prefixed(&mut msg, payload.email.as_bytes());
+    append_len_prefixed(&mut msg, payload.tier.as_bytes());
+    msg.extend_from_slice(&payload.storage_used_bytes.to_be_bytes());
+    msg.extend_from_slice(&payload.storage_limit_bytes.to_be_bytes());
+    append_len_prefixed(&mut msg, payload.studios_json.as_bytes());
+    append_len_prefixed(&mut msg, payload.features_json.as_bytes());
+    msg.extend_from_slice(&payload.synced_at.to_be_bytes());
+    msg.extend_from_slice(&payload.expires_at.to_be_bytes());
+    msg.extend_from_slice(&payload.offline_grace_until.to_be_bytes());
+    hex_encode(&hmac_sha256(key, &msg))
+}
+
 fn encrypt_vault_data(plaintext: &[u8], key: &[u8; 32]) -> Result<(Vec<u8>, Vec<u8>), String> {
     let cipher = Aes256Gcm::new_from_slice(key).map_err(|e| e.to_string())?;
 
@@ -141,11 +215,14 @@ pub fn open_database(path: &std::path::Path) -> Result<Connection, String> {
     Ok(conn)
 }
 
-#[tauri::command]
-pub fn save_account_entitlements(payload: AccountEntitlementsPayload) -> Result<(), String> {
-    let db_path = get_database_path();
-    let mut conn = open_database(&db_path)?;
+pub fn save_account_entitlements_to_path(
+    db_path: &std::path::Path,
+    payload: AccountEntitlementsPayload,
+) -> Result<(), String> {
+    let mut conn = open_database(db_path)?;
     let now = current_timestamp_ms();
+    let key = derive_machine_key();
+    let computed_mac = compute_entitlements_mac(&payload, &key);
 
     let tx = conn
         .transaction()
@@ -186,7 +263,7 @@ pub fn save_account_entitlements(payload: AccountEntitlementsPayload) -> Result<
             payload.synced_at as i64,
             payload.expires_at as i64,
             payload.offline_grace_until as i64,
-            payload.hmac_signature,
+            computed_mac,
             now as i64,
         ],
     )
@@ -194,7 +271,6 @@ pub fn save_account_entitlements(payload: AccountEntitlementsPayload) -> Result<
 
     // Encrypt and store tokens in secure_vault if provided
     if payload.access_token.is_some() || payload.refresh_token.is_some() {
-        let key = derive_machine_key();
         let tokens_json = serde_json::json!({
             "accessToken": payload.access_token,
             "refreshToken": payload.refresh_token,
@@ -222,12 +298,18 @@ pub fn save_account_entitlements(payload: AccountEntitlementsPayload) -> Result<
 }
 
 #[tauri::command]
-pub fn load_account_entitlements() -> Result<Option<AccountEntitlementsPayload>, String> {
+pub fn save_account_entitlements(payload: AccountEntitlementsPayload) -> Result<(), String> {
     let db_path = get_database_path();
+    save_account_entitlements_to_path(&db_path, payload)
+}
+
+pub fn load_account_entitlements_from_path(
+    db_path: &std::path::Path,
+) -> Result<Option<AccountEntitlementsPayload>, String> {
     if !db_path.exists() {
         return Ok(None);
     }
-    let conn = open_database(&db_path)?;
+    let conn = open_database(db_path)?;
     let now = current_timestamp_ms();
 
     let mut stmt = conn
@@ -265,46 +347,59 @@ pub fn load_account_entitlements() -> Result<Option<AccountEntitlementsPayload>,
     let offline_grace_until: i64 = row.get(11).unwrap_or(0);
     let hmac_signature: String = row.get(12).map_err(|e| e.to_string())?;
 
-    // Attempt to load and decrypt tokens from secure_vault
     let key = derive_machine_key();
-    let mut access_token = None;
-    let mut refresh_token = None;
-
-    if let Ok(mut vault_stmt) = conn.prepare("SELECT nonce, ciphertext FROM secure_vault WHERE vault_key = 'auth_tokens';") {
-        if let Ok(mut vault_rows) = vault_stmt.query([]) {
-            if let Ok(Some(vault_row)) = vault_rows.next() {
-                let nonce: Vec<u8> = vault_row.get(0).unwrap_or_default();
-                let ciphertext: Vec<u8> = vault_row.get(1).unwrap_or_default();
-                if let Ok(plaintext) = decrypt_vault_data(&nonce, &ciphertext, &key) {
-                    if let Ok(json) = serde_json::from_slice::<serde_json::Value>(&plaintext) {
-                        access_token = json["accessToken"].as_str().map(|s| s.to_string());
-                        refresh_token = json["refreshToken"].as_str().map(|s| s.to_string());
-                    }
-                }
-            }
-        }
-    }
-
-    let is_offline_valid = (now as i64) <= offline_grace_until;
-
-    Ok(Some(AccountEntitlementsPayload {
+    let mut loaded = AccountEntitlementsPayload {
         user_id,
         email,
         tier,
         full_name,
         avatar_url,
-        storage_used_bytes: storage_used_bytes as u64,
-        storage_limit_bytes: storage_limit_bytes as u64,
+        storage_used_bytes: storage_used_bytes.max(0) as u64,
+        storage_limit_bytes: storage_limit_bytes.max(0) as u64,
         studios_json,
         features_json,
-        synced_at: synced_at as u64,
-        expires_at: expires_at as u64,
-        offline_grace_until: offline_grace_until as u64,
-        hmac_signature,
-        access_token,
-        refresh_token,
-        is_offline_valid,
-    }))
+        synced_at: synced_at.max(0) as u64,
+        expires_at: expires_at.max(0) as u64,
+        offline_grace_until: offline_grace_until.max(0) as u64,
+        hmac_signature: hmac_signature.clone(),
+        access_token: None,
+        refresh_token: None,
+        is_offline_valid: false,
+    };
+
+    let expected_mac = compute_entitlements_mac(&loaded, &key);
+    let mac_valid = !hmac_signature.is_empty()
+        && constant_time_eq(hmac_signature.as_bytes(), expected_mac.as_bytes());
+    let time_valid = (now as i64) <= offline_grace_until;
+
+    if mac_valid {
+        if let Ok(mut vault_stmt) = conn.prepare("SELECT nonce, ciphertext FROM secure_vault WHERE vault_key = 'auth_tokens';") {
+            if let Ok(mut vault_rows) = vault_stmt.query([]) {
+                if let Ok(Some(vault_row)) = vault_rows.next() {
+                    let nonce: Vec<u8> = vault_row.get(0).unwrap_or_default();
+                    let ciphertext: Vec<u8> = vault_row.get(1).unwrap_or_default();
+                    if let Ok(plaintext) = decrypt_vault_data(&nonce, &ciphertext, &key) {
+                        if let Ok(json) = serde_json::from_slice::<serde_json::Value>(&plaintext) {
+                            loaded.access_token = json["accessToken"].as_str().map(|s| s.to_string());
+                            loaded.refresh_token = json["refreshToken"].as_str().map(|s| s.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        log::warn!("Entitlements HMAC-SHA256 verification failed for user_id={}; marking offline cache invalid", loaded.user_id);
+    }
+
+    loaded.is_offline_valid = mac_valid && time_valid;
+
+    Ok(Some(loaded))
+}
+
+#[tauri::command]
+pub fn load_account_entitlements() -> Result<Option<AccountEntitlementsPayload>, String> {
+    let db_path = get_database_path();
+    load_account_entitlements_from_path(&db_path)
 }
 
 #[tauri::command]
@@ -413,5 +508,124 @@ mod tests {
         assert_eq!(email, "tester@mecraft.dev");
         assert_eq!(tier, "pro_monthly");
         assert!(!decrypted_token.is_empty());
+    }
+
+    #[test]
+    fn test_hmac_sha256_rfc4231_vector() {
+        // RFC 4231 Test Case 2: key = "Jefe", data = "what do ya want for nothing?"
+        let mac = hmac_sha256(b"Jefe", b"what do ya want for nothing?");
+        assert_eq!(
+            hex_encode(&mac),
+            "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+        );
+    }
+
+    fn make_sample_payload(now: u64, grace_offset_ms: i64) -> AccountEntitlementsPayload {
+        let offline_grace_until = if grace_offset_ms >= 0 {
+            now + grace_offset_ms as u64
+        } else {
+            now.saturating_sub((-grace_offset_ms) as u64)
+        };
+        AccountEntitlementsPayload {
+            user_id: "usr_mac_test".into(),
+            email: "mac@mecraft.dev".into(),
+            tier: "free_member".into(),
+            full_name: Some("MAC Tester".into()),
+            avatar_url: None,
+            storage_used_bytes: 2048,
+            storage_limit_bytes: 104857600,
+            studios_json: r#"{"mepdf":{"unlocked":true,"accessLevel":"basic"}}"#.into(),
+            features_json: r#"{"feature:4k_render":false}"#.into(),
+            synced_at: now,
+            expires_at: now + 30 * 86400 * 1000,
+            offline_grace_until,
+            hmac_signature: "client_placeholder".into(),
+            access_token: Some("jwt_access_secret".into()),
+            refresh_token: Some("jwt_refresh_secret".into()),
+            is_offline_valid: false,
+        }
+    }
+
+    #[test]
+    fn test_entitlements_save_load_verifies_hmac_and_tokens() {
+        let temp = tempfile::tempdir().unwrap();
+        let db_path = temp.path().join("mac_roundtrip.db");
+        let now = current_timestamp_ms();
+        let payload = make_sample_payload(now, 30 * 86400 * 1000);
+
+        save_account_entitlements_to_path(&db_path, payload).expect("save succeeds");
+        let loaded = load_account_entitlements_from_path(&db_path)
+            .expect("load succeeds")
+            .expect("row exists");
+
+        assert!(loaded.is_offline_valid);
+        assert_eq!(loaded.hmac_signature.len(), 64);
+        assert_eq!(loaded.access_token.as_deref(), Some("jwt_access_secret"));
+        assert_eq!(loaded.refresh_token.as_deref(), Some("jwt_refresh_secret"));
+    }
+
+    #[test]
+    fn test_entitlements_tamper_rejection_on_tier_modification() {
+        let temp = tempfile::tempdir().unwrap();
+        let db_path = temp.path().join("mac_tamper_tier.db");
+        let now = current_timestamp_ms();
+        let payload = make_sample_payload(now, 30 * 86400 * 1000);
+
+        save_account_entitlements_to_path(&db_path, payload).expect("save succeeds");
+
+        // Directly tamper with SQLite row to escalate tier from free_member to lifetime
+        let conn = open_database(&db_path).unwrap();
+        conn.execute(
+            "UPDATE account_entitlements SET tier = 'lifetime' WHERE user_id = 'usr_mac_test';",
+            [],
+        )
+        .unwrap();
+
+        let loaded = load_account_entitlements_from_path(&db_path)
+            .expect("load succeeds")
+            .expect("row exists");
+
+        assert!(!loaded.is_offline_valid, "tampered tier must fail MAC verification");
+        assert!(loaded.access_token.is_none(), "tampered row must not expose vault access_token");
+        assert!(loaded.refresh_token.is_none(), "tampered row must not expose vault refresh_token");
+    }
+
+    #[test]
+    fn test_entitlements_tamper_rejection_on_grace_and_features() {
+        let temp = tempfile::tempdir().unwrap();
+        let db_path = temp.path().join("mac_tamper_features.db");
+        let now = current_timestamp_ms();
+        let payload = make_sample_payload(now, 30 * 86400 * 1000);
+
+        save_account_entitlements_to_path(&db_path, payload).expect("save succeeds");
+
+        let conn = open_database(&db_path).unwrap();
+        conn.execute(
+            "UPDATE account_entitlements SET features_json = '{\"feature:4k_render\":true}', offline_grace_until = offline_grace_until + 999999999 WHERE user_id = 'usr_mac_test';",
+            [],
+        )
+        .unwrap();
+
+        let loaded = load_account_entitlements_from_path(&db_path)
+            .expect("load succeeds")
+            .expect("row exists");
+
+        assert!(!loaded.is_offline_valid, "tampered features/grace must fail MAC verification");
+    }
+
+    #[test]
+    fn test_entitlements_expired_grace_period_marks_invalid() {
+        let temp = tempfile::tempdir().unwrap();
+        let db_path = temp.path().join("mac_expired.db");
+        let now = current_timestamp_ms();
+        let payload = make_sample_payload(now, -60_000); // expired 1 minute ago
+
+        save_account_entitlements_to_path(&db_path, payload).expect("save succeeds");
+
+        let loaded = load_account_entitlements_from_path(&db_path)
+            .expect("load succeeds")
+            .expect("row exists");
+
+        assert!(!loaded.is_offline_valid, "expired grace period must mark offline cache invalid");
     }
 }
