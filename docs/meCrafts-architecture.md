@@ -22,7 +22,7 @@ flowchart TD
 - **ศูนย์กลางพัฒนา (`methastrategy/meCraft`):** เก็บซอร์ส `mecraft-launcher`, สตูดิโอทั้งชุดใน `apps/*`, แพ็กเกจแกนกลาง `packages/*`, และชุดทดสอบรวม
 - **รีโพแยกรายแอปแบบอัตโนมัติ (Mirror Sync via `scripts/sync-app-repos.mjs`):** ซิงก์ `apps/<app>` ด้วย `git subtree split` ไปยังรีโพสาธารณะของแต่ละโปรแกรม ได้แก่ `methastrategy/meDocs` (`meDocs` เปลี่ยนชื่อจาก `medoc` พร้อมคง alias เดิม), `meIde`, `mePdf`, `mePhoto`, `meDrop`, `meSheet`, `meDeck`, `meVector`, `me3D`, `meAudio`, `meFilm`, `meLight`, `meMotion` และ `meDesign` (หลังจากย้าย repo skill ไปเป็น `methastrategy/medesign-skill` แล้ว) ส่วน Launcher และ Monorepo ใช้รีโพ `methastrategy/meCraft` (โฟลเดอร์ `meCraft/`) โดยตรงเพียงอันเดียว
 - **ข้อยกเว้นแอปที่ฟอร์กต่างเทคโนโลยี:** สตูดิโอที่ฟอร์กด้วยเทคโนโลยีอื่น (เช่นแผน WordCraft สำหรับ `meDocs` หรือ OpenScreen สำหรับ `meCap`) สามารถพัฒนา/build แยกเป็นแพ็กเกจของตัวเองภายใต้สัญญาการติดตั้งของ Launcher
-- **เว็บไซต์:** โค้ดที่ build แล้วจาก monorepo ส่งเข้ารีโพ `methastrategy/meCrafts-web` เพื่อ deploy ขึ้น `mecrafts.vercel.app`
+- **เว็บไซต์:** Deploy ตรงขึ้น Vercel จาก monorepo (`methastrategy/meCraft`) ไปยัง `mecrafts.vercel.app` โดยอัตโนมัติผ่าน `vercel.json` (buildCommand: `node scripts/build-web.js`, outputDirectory: `dist`)
 
 ## ผังเว็บไซต์และสิ่งที่แสดง
 
@@ -45,7 +45,7 @@ flowchart TD
 
 เว็บและ Windows ใช้ชื่อ ไอคอน หมวด ป้ายสถานะ ตัวกรอง และลำดับข้อมูลเดียวกัน เว็บเหมาะกับการค้นหา แชร์ และดาวน์โหลด ส่วน Windows เพิ่มข้อมูลเฉพาะเครื่อง เช่น ติดตั้งแล้ว เปิดได้ หรือมีอัปเดต เปิดคลังดูได้โดยไม่ต้องลงชื่อเข้าใช้
 
-ฐานปัจจุบันมี `mecrafts-website/catalog/v1.json` และตัวอ่าน meDoc ใน `apps/mecraft-launcher/src/medoc-package.ts` รวมถึงหน้าแจก `mecraft-hub.msi` ให้ตรวจ endpoint และเส้นทางจริงก่อนเปลี่ยน รุ่นเดิมของ Launcher ต้องอ่าน v1 ต่อได้ ให้เริ่มงานเว็บจาก branch `feature/shared-product-library` หากยังมีอยู่ และใช้ branch แยกใน monorepo โดยรักษางาน meDoc ที่ค้างในเครื่อง
+ฐานปัจจุบันมี `public/catalog/v1.json` และตัวอ่าน meDoc ใน `apps/mecraft-launcher/src/medoc-package.ts` รวมถึงหน้าแจก `mecraft-hub.msi` ให้ตรวจ endpoint และเส้นทางจริงก่อนเปลี่ยน รุ่นเดิมของ Launcher ต้องอ่าน v1 ต่อได้ ให้เริ่มงานเว็บจาก branch `feature/shared-product-library` หากยังมีอยู่ และใช้ branch แยกใน monorepo โดยรักษางาน meDoc ที่ค้างในเครื่อง
 
 ```mermaid
 flowchart LR

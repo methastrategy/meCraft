@@ -3,7 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const website = path.resolve(root, '../mecrafts-website');
 const html = String.raw`<!doctype html>
 <html lang="th">
 <head>
@@ -156,9 +155,6 @@ const targets = [
   path.join(root, 'dist/downloads.html'),
   path.join(root, 'dist/downloads/index.html'),
 ];
-if (fs.existsSync(path.join(website, '.git'))) {
-  targets.push(path.join(website, 'downloads.html'), path.join(website, 'downloads/index.html'));
-}
 for (const target of targets) {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, html, 'utf8');

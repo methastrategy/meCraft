@@ -21,12 +21,12 @@
 
 ### 🌐 Quick Access
 - 🏰 **Official meCraft Suite Hub (App Store & Downloader):** [https://mecrafts.vercel.app](https://mecrafts.vercel.app)  
-  *(Deployment repository: [methastrategy/meCrafts-web](https://github.com/methastrategy/meCrafts-web))*
+  *(Direct Vercel deployment from `meCraft` monorepo)*
 - 💻 **meIDE AI IDE Studio (Standalone Web IDE):** [https://mecrafts.vercel.app/meide/](https://mecrafts.vercel.app/meide/)
 - 📄 **mePDF Web Studio:** [https://mecrafts.vercel.app/mepdf/](https://mecrafts.vercel.app/mepdf/)
 - 🪄 **mePhoto Web Studio:** [https://mecrafts.vercel.app/mephoto/](https://mecrafts.vercel.app/mephoto/)
 - 🍩 **meDrop Radial Converter (Zero-Window HUD):** [https://mecrafts.vercel.app/medrop/](https://mecrafts.vercel.app/medrop/)
-- 📝 **[meDocs Office Studio](https://mecrafts.vercel.app/medocs/)** (Standalone Repo: [`methastrategy/medocs`](https://github.com/methastrategy/medocs)) — Sarabun & Thai Gov Templates
+- 📝 **[meDocs Office Studio](https://mecrafts.vercel.app/medocs/)** (Standalone Repo: [`methastrategy/meDocs`](https://github.com/methastrategy/meDocs)) — Sarabun & Thai Gov Templates
 - 📊 **meSheet Studio (=BAHTTEXT & Formulas):** [https://mecrafts.vercel.app/mesheet/](https://mecrafts.vercel.app/mesheet/)
 - 📽️ **meDeck Studio (Thai Typography Slides):** [https://mecrafts.vercel.app/medeck/](https://mecrafts.vercel.app/medeck/)
 - 💾 **meCraft สำหรับ Windows:** [หน้า Downloads](https://mecrafts.vercel.app/downloads/) แสดงปุ่ม `mecraft.exe` สำหรับตัวโปรแกรม Windows ไฟล์เดียว เมื่อมีรุ่นที่เผยแพร่จริง โปรแกรมย่อยที่พร้อมใช้งานจัดการผ่าน Library ใน meCraft
@@ -120,8 +120,7 @@ flowchart TD
 
 | Local Folder (`meCraft-HUB/`) | Monorepo Source | Dedicated GitHub Repo | Sync Mode |
 |:---|:---|:---|:---|
-| `meCraft/` | Root Monorepo (`apps/mecraft-launcher` + `packages/*`) | [`methastrategy/meCraft`](https://github.com/methastrategy/meCraft) | Primary Monorepo |
-| `mecrafts-website/` | Built via `npm run deploy:website` | [`methastrategy/meCrafts-web`](https://github.com/methastrategy/meCrafts-web) | Web Deploy Repo |
+| `meCraft/` | Root Monorepo (`apps/*`, `packages/*`, Vercel deploy) | [`methastrategy/meCraft`](https://github.com/methastrategy/meCraft) | Primary Monorepo & Web Host |
 | `meDocs/` | `apps/medocs` | [`methastrategy/meDocs`](https://github.com/methastrategy/meDocs) | Subtree Mirror |
 | `meIde/` | `apps/meide` | [`methastrategy/meIde`](https://github.com/methastrategy/meIde) | Subtree Mirror |
 | `mePdf/` | `apps/mepdf` | [`methastrategy/mePdf`](https://github.com/methastrategy/mePdf) | Subtree Mirror |
