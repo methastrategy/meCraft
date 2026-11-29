@@ -599,10 +599,14 @@ export class VaultManager {
     return doc;
   }
 
-  public async exportDocxFile(doc: VaultDocument, customHtml?: string): Promise<Uint8Array | null> {
+  public async exportDocxFile(
+    doc: VaultDocument,
+    customHtml?: string,
+    options?: { margin?: 'normal' | 'narrow' | 'wide'; orientation?: 'portrait' | 'landscape' }
+  ): Promise<Uint8Array | null> {
     const htmlToExport = customHtml !== undefined ? customHtml : doc.content;
     const title = doc.name.replace(/\.[^.]+$/, '');
-    const bytes = await exportHtmlToDocx(htmlToExport, { title });
+    const bytes = await exportHtmlToDocx(htmlToExport, { title, ...options });
 
     if (typeof window !== 'undefined' && window.document) {
       const blob = new Blob([bytes as any], {

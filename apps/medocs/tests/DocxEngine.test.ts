@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { exportHtmlToDocx, parseDocxToHtml } from '../src/engines/DocxEngine';
+import { exportHtmlToDocx, parseDocxToHtml, parseDocxPackage } from '../src/engines/DocxEngine.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -69,5 +69,40 @@ describe('meDoc Native OpenXML (.docx) Engine', () => {
     expect(parsedHtml).toContain('ตารางสรุปงบประมาณ');
     expect(parsedHtml).toContain('ระบบ meDoc Studio');
     expect(parsedHtml).toContain('๑,๒๕๐,๐๐๐ บาท');
+  });
+
+  it('supports H1, H2, H3, Blockquotes, and Page Breaks in DOCX roundtrip', async () => {
+    const richHtml = `
+      <h1>หัวข้อระดับที่ ๑</h1>
+      <h2>หัวข้อย่อยระดับที่ ๒</h2>
+      <h3>หัวข้อย่อยระดับที่ ๓</h3>
+      <blockquote>ข้อความอ้างอิงจากระเบียบสำนักนายกรัฐมนตรี</blockquote>
+      <div class="medoc-page-break" data-page-break="true">[ตัวแบ่งหน้า]</div>
+      <p>ข้อความในหน้าถัดไป</p>
+    `;
+
+    const bytes = await exportHtmlToDocx(richHtml);
+    const parsed = await parseDocxToHtml(bytes);
+
+    expect(parsed).toContain('<h1>');
+    expect(parsed).toContain('<h2>');
+    expect(parsed).toContain('<h3>');
+    expect(parsed).toContain('<blockquote');
+    expect(parsed).toContain('ข้อความอ้างอิงจากระเบียบสำนักนายกรัฐมนตรี');
+    expect(parsed).toContain('medoc-page-break');
+    expect(parsed).toContain('ข้อความในหน้าถัดไป');
+  });
+
+  it('applies and reads back page orientation and margins accurately', async () => {
+    const landscapeHtml = '<p>ตารางแนวนอนและแผนภูมิแสดงผล</p>';
+    const landscapeBytes = await exportHtmlToDocx(landscapeHtml, {
+      orientation: 'landscape',
+      margin: 'narrow',
+    });
+
+    const parsedPackage = await parseDocxPackage(landscapeBytes);
+    expect(parsedPackage.orientation).toBe('landscape');
+    expect(parsedPackage.margin).toBe('narrow');
+    expect(parsedPackage.html).toContain('ตารางแนวนอนและแผนภูมิแสดงผล');
   });
 });

@@ -9,6 +9,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 mod medoc;
 mod desktop_oauth;
 mod launcher_update;
+mod account_storage;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct AppStatusResponse {
@@ -626,6 +627,9 @@ pub fn run() {
             set_window_stage,
             start_auth_handshake,
             open_browser_url,
+            account_storage::save_account_entitlements,
+            account_storage::load_account_entitlements,
+            account_storage::clear_account_entitlements,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

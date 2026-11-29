@@ -5,6 +5,7 @@
 
 export * from './clip-bus';
 export * from './auth';
+export * from './entitlements';
 export * from './updater';
 export * from './thai-utils';
 import { clipBus } from './clip-bus';

@@ -112,4 +112,42 @@ describe('meDoc Studio — WYSIWYG A4 Paper & Native DOCX Integration', () => {
     expect(bytes![0]).toBe(0x50);
     expect(bytes![1]).toBe(0x4b);
   });
+
+  it('calculates dynamic A4 page counts and updates status telemetry', () => {
+    currentApp = new WriterApp(container);
+    const paperPage = container.querySelector('#medoc-paper-page') as HTMLElement;
+    const pageStatus = container.querySelector('#status-page-count') as HTMLElement;
+
+    expect(currentApp.calculateA4PageCount()).toBeGreaterThanOrEqual(1);
+    expect(pageStatus.textContent).toContain('A4');
+    expect(pageStatus.textContent).toContain('1 หน้า');
+
+    // Add explicit page breaks
+    paperPage.innerHTML = '<p>หน้า 1</p><div class="medoc-page-break" data-page-break="true"></div><p>หน้า 2</p>';
+    paperPage.dispatchEvent({ type: 'input', target: paperPage } as any);
+
+    expect(currentApp.calculateA4PageCount()).toBeGreaterThanOrEqual(2);
+    expect(pageStatus.textContent).toContain('2 หน้า');
+  });
+
+  it('executes Thai word breaker via ribbon review button', () => {
+    currentApp = new WriterApp(container);
+    const paperPage = container.querySelector('#medoc-paper-page') as HTMLElement;
+    paperPage.innerHTML = '<p>สถาปัตยกรรมดิจิทัลภาครัฐ</p>';
+
+    const btnWordBreak = container.querySelector('#btn-ribbon-wordbreak') as HTMLButtonElement;
+    expect(btnWordBreak).not.toBeNull();
+    btnWordBreak.click();
+
+    expect(paperPage.innerHTML).toContain('\u200B');
+  });
+
+  it('renders H3 and Blockquote ribbon buttons on the home panel', () => {
+    currentApp = new WriterApp(container);
+    const btnH3 = container.querySelector('#btn-fmt-h3');
+    const btnQuote = container.querySelector('#btn-fmt-quote');
+
+    expect(btnH3).not.toBeNull();
+    expect(btnQuote).not.toBeNull();
+  });
 });

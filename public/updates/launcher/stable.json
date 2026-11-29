@@ -2,7 +2,7 @@
   "version": "1.0.12",
   "channel": "stable",
   "notes": "meCraft 1.0.12 - Official release with unified Windows installer and Google PKCE authentication.",
-  "pub_date": "2026-11-29T10:06:46.956Z",
+  "pub_date": "2026-11-29T10:28:54.851Z",
   "platforms": {
     "windows-x86_64": {
       "url": "https://github.com/methastrategy/meCraft/releases/download/1.0.12/meCraft_1.0.12_x64-setup.exe",

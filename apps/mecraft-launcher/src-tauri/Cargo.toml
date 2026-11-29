@@ -34,7 +34,9 @@ tauri-plugin-updater = "2"
 base64 = "0.22"
 minisign-verify = "0.3"
 tempfile = "3"
+rusqlite = { version = "0.33", features = ["bundled"] }
+aes-gcm = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"
-windows-sys = { version = "0.61", features = ["Win32_System_SystemInformation"] }
+windows-sys = { version = "0.61", features = ["Win32_System_SystemInformation", "Win32_Security_Cryptography"] }

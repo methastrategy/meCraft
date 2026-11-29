@@ -17,6 +17,12 @@ import {
   importAuthSyncCode,
   checkUrlAuthHandoff,
   checkSoftwareUpdate,
+  calculateEntitlements,
+  isEntitlementsOfflineValid,
+  hasStudioAccess,
+  hasFeatureAccess,
+  getStorageQuotaFormatted,
+  OFFICIAL_STUDIOS,
   type SoftwareUpdateInfo,
   type AppCatalogItem,
   type AppStatusResult,
@@ -24,6 +30,7 @@ import {
   type DownloadProgress,
   type AuthSession,
   type SubscriptionTier,
+  type AccountEntitlements,
 } from '@mecraft/core-bridge';
 import { supabase } from './supabase';
 import { detectStudioRoute, mountStudio } from './studio-runner';
@@ -1704,6 +1711,7 @@ class MeCraftsPortal {
   private activeFilter: AppCategory | 'all' = 'all';
   private appEl!: HTMLElement;
   public currentSession: AuthSession | null = null;
+  public currentEntitlements: AccountEntitlements | null = null;
   public authTab: 'signin' | 'signup' | 'otp' = 'signin';
   public authError = '';
   public authLoading = false;
@@ -1740,7 +1748,7 @@ class MeCraftsPortal {
   private activeStudioId: string = 'mepdf';
   private isFullscreenMockupOpen = false;
   private isUserProfileModalOpen = false;
-  public profileActiveTab: 'profile' | 'security' | 'preferences' | 'storage' = 'profile';
+  public profileActiveTab: 'profile' | 'security' | 'preferences' | 'storage' | 'entitlements' = 'profile';
   private isDownloadsModalOpen = false;
   private downloadsFilter: 'all' | 'production' | 'indev' = 'all';
   private scrollSpyObserver: IntersectionObserver | null = null;
@@ -2070,6 +2078,58 @@ console.log(initializeStudio(pdfStudio));`,
     }
   }
 
+  private async loadDesktopEntitlements(): Promise<void> {
+    if (!this.bridge.isTauri()) return;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const cached = await invoke<any>('load_account_entitlements');
+      if (cached && cached.is_offline_valid) {
+        console.info('[meCraft:entitlements] Loaded offline entitlements from SQLite vault for:', cached.email, cached.tier);
+        const studios = cached.studios_json ? JSON.parse(cached.studios_json) : {};
+        const features = cached.features_json ? JSON.parse(cached.features_json) : {};
+        this.currentEntitlements = {
+          userId: cached.user_id,
+          email: cached.email,
+          tier: cached.tier as SubscriptionTier,
+          fullName: cached.full_name,
+          avatarUrl: cached.avatar_url,
+          storageUsedBytes: cached.storage_used_bytes || 0,
+          storageLimitBytes: cached.storage_limit_bytes || 104857600,
+          studios,
+          features,
+          syncedAt: cached.synced_at,
+          expiresAt: cached.expires_at,
+          offlineGraceUntil: cached.offline_grace_until,
+          isOfflineValid: true,
+          signature: cached.hmac_signature,
+        };
+
+        if (!this.currentSession) {
+          const now = Date.now();
+          this.currentSession = {
+            user: {
+              id: cached.user_id,
+              email: cached.email,
+              fullName: cached.full_name || cached.email.split('@')[0],
+              tier: cached.tier as SubscriptionTier,
+              avatarUrl: cached.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cached.email)}`,
+              createdAt: new Date(cached.synced_at || now).toISOString(),
+            },
+            accessToken: cached.access_token || '',
+            refreshToken: cached.refresh_token,
+            issuedAt: cached.synced_at || now,
+            expiresAt: cached.expires_at || (now + 30 * 86400 * 1000),
+            offlineGracePeriodDays: 30,
+          };
+          saveAuthSession(this.currentSession);
+        }
+        this.render();
+      }
+    } catch (e) {
+      console.warn('[meCraft:entitlements] Failed to load local SQLite vault:', e);
+    }
+  }
+
   private async initDesktopStartup(): Promise<void> {
     if (this.bridge.isTauri()) {
       try {
@@ -2080,6 +2140,7 @@ console.log(initializeStudio(pdfStudio));`,
         console.warn('[meCraft] Could not read installed application version:', error);
       }
     }
+    await this.loadDesktopEntitlements();
     await this.enterMainWorkstation();
     if (this.bridge.isTauri()) {
       try {
@@ -2395,12 +2456,15 @@ console.log(initializeStudio(pdfStudio));`,
     let fullName = supabaseSession.user.user_metadata?.full_name || supabaseSession.user.email?.split('@')[0] || 'meCraft User';
     let avatarUrl = supabaseSession.user.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(supabaseSession.user.email || 'user')}`;
     let createdAt = supabaseSession.user.created_at || new Date().toISOString();
+    let storageUsedBytes = 0;
+    let storageLimitBytes = 104857600;
+    const featureOverrides: Record<string, boolean> = {};
 
     if (supabase) {
       try {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('full_name, tier, avatar_url, created_at')
+          .select('full_name, tier, avatar_url, created_at, storage_used_bytes, storage_limit_bytes')
           .eq('id', supabaseSession.user.id)
           .maybeSingle();
 
@@ -2409,6 +2473,24 @@ console.log(initializeStudio(pdfStudio));`,
           if (profile.full_name) fullName = profile.full_name;
           if (profile.avatar_url) avatarUrl = profile.avatar_url;
           if (profile.created_at) createdAt = profile.created_at;
+          if (profile.storage_used_bytes !== undefined && profile.storage_used_bytes !== null) {
+            storageUsedBytes = Number(profile.storage_used_bytes);
+          }
+          if (profile.storage_limit_bytes !== undefined && profile.storage_limit_bytes !== null) {
+            storageLimitBytes = Number(profile.storage_limit_bytes);
+          }
+        }
+
+        // Query app_entitlements table for feature overrides
+        const { data: entitlementsRows } = await supabase
+          .from('app_entitlements')
+          .select('feature_key, is_unlocked')
+          .eq('tier', tier);
+
+        if (Array.isArray(entitlementsRows)) {
+          for (const row of entitlementsRows) {
+            featureOverrides[row.feature_key] = Boolean(row.is_unlocked);
+          }
         }
       } catch (e) {
         console.warn('[meCraft:auth] Profile lookup skipped:', e);
@@ -2416,6 +2498,48 @@ console.log(initializeStudio(pdfStudio));`,
     }
 
     const now = Date.now();
+    const entitlements = calculateEntitlements({
+      userId: supabaseSession.user.id,
+      email: supabaseSession.user.email || '',
+      tier,
+      fullName,
+      avatarUrl,
+      storageUsedBytes,
+      storageLimitBytes,
+      featureOverrides,
+      syncedAt: now,
+    });
+    this.currentEntitlements = entitlements;
+
+    // Synchronize to Local SQLite Database & Encrypted Vault on Desktop
+    if (this.bridge.isTauri()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('save_account_entitlements', {
+          payload: {
+            user_id: entitlements.userId,
+            email: entitlements.email,
+            tier: entitlements.tier,
+            full_name: entitlements.fullName,
+            avatar_url: entitlements.avatarUrl,
+            storage_used_bytes: entitlements.storageUsedBytes,
+            storage_limit_bytes: entitlements.storageLimitBytes,
+            studios_json: JSON.stringify(entitlements.studios),
+            features_json: JSON.stringify(entitlements.features),
+            synced_at: entitlements.syncedAt,
+            expires_at: entitlements.expiresAt,
+            offline_grace_until: entitlements.offlineGraceUntil,
+            hmac_signature: entitlements.signature || '',
+            access_token: supabaseSession.access_token,
+            refresh_token: supabaseSession.refresh_token,
+          },
+        });
+        console.info('[meCraft:entitlements] Synchronized account entitlements to local SQLite vault');
+      } catch (err) {
+        console.warn('[meCraft:entitlements] Failed to save to local SQLite vault:', err);
+      }
+    }
+
     const session: AuthSession = {
       user: {
         id: supabaseSession.user.id,
@@ -2713,6 +2837,15 @@ console.log(initializeStudio(pdfStudio));`,
         console.warn('[meCraft:auth] Sign out error:', e);
       }
     }
+    if (this.bridge.isTauri()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('clear_account_entitlements');
+      } catch (e) {
+        console.warn('[meCraft:entitlements] Error clearing SQLite vault:', e);
+      }
+    }
+    this.currentEntitlements = null;
     clearAuthSession();
     this.currentSession = null;
     this.isAuthModalOpen = false;
@@ -3868,6 +4001,46 @@ console.log(initializeStudio(pdfStudio));`,
           </button>
         </div>
       `;
+    } else if (activeTab === 'entitlements') {
+      const quota = getStorageQuotaFormatted(this.currentEntitlements);
+      const isPro = this.currentSession ? getTierBadge(this.currentSession.user.tier).isPro : false;
+      const isOfflineValid = this.currentEntitlements?.isOfflineValid ?? true;
+      contentHtml = `
+        <h3 class="settings-panel-title">${isTh ? 'สิทธิ์การใช้งานและใบอนุญาตโปรแกรม' : 'Entitlements & Studio Licenses'}</h3>
+        <p class="settings-panel-desc">${isTh ? 'เชื่อมต่อสถานะสิทธิ์กับ Supabase และจัดเก็บใน SQLite Encrypted Vault ภายในเครื่อง (30-Day Offline Grace Period)' : 'Synchronized with Supabase and encrypted locally in SQLite Vault with 30-Day Offline Grace Period.'}</p>
+
+        <div class="settings-group">
+          <label class="settings-label">${isTh ? 'ระดับสมาชิกปัจจุบัน' : 'Current Subscription Tier'}</label>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span class="user-tier-badge ${tierBadge.isPro ? 'badge-pro' : 'badge-free'}" style="font-size: 13px; padding: 5px 16px;">
+              ${tierBadge.label}
+            </span>
+            <span style="font-size: 12px; color: ${isOfflineValid ? '#4ade80' : '#f87171'}; font-weight: 600;">
+              ● ${isOfflineValid ? (isTh ? 'สิทธิ์ออฟไลน์พร้อมใช้งาน (SQLite Vault: Active)' : 'Offline Vault: Valid & Active') : (isTh ? 'สิทธิ์ออฟไลน์หมดอายุ' : 'Offline Grace Expired')}
+            </span>
+          </div>
+        </div>
+
+        <div class="settings-group" style="margin-top: 10px;">
+          <label class="settings-label">${isTh ? 'โควตาคลาวด์และพื้นที่เก็บข้อมูล' : 'Cloud Quota & Storage Allocation'}</label>
+          <div class="settings-info-badge" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>💾 ${quota.used} / ${quota.limit} (${quota.percent}%)</span>
+            <span style="font-size: 11px; color: var(--gold);">${isPro ? 'Pro Unlimited Sync' : 'Free 100MB Quota'}</span>
+          </div>
+        </div>
+
+        <div class="settings-group" style="margin-top: 10px;">
+          <label class="settings-label">${isTh ? 'สิทธิ์การเข้าถึงสตูดิโอ (18 Creative Studios)' : 'Studio Licenses (18 Creative Studios)'}</label>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 4px; max-height: 220px; overflow-y: auto;">
+            ${Object.entries(OFFICIAL_STUDIOS).map(([id, name]) => `
+              <div style="font-size: 11.5px; padding: 6px 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
+                <span style="color: #cbd5e1;">${escapeHtml(name)}</span>
+                <span style="color: #4ade80; font-size: 10px; font-weight: 700;">✓ ${isPro ? 'FULL' : 'INCLUDED'}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
     }
 
     return `
@@ -3901,6 +4074,10 @@ console.log(initializeStudio(pdfStudio));`,
               <button type="button" class="settings-nav-item ${activeTab === 'storage' ? 'active' : ''}" data-tab="storage">
                 <span class="settings-nav-icon">💾</span>
                 <span>${isTh ? 'พื้นที่จัดเก็บในเครื่อง' : 'Storage'}</span>
+              </button>
+              <button type="button" class="settings-nav-item ${activeTab === 'entitlements' ? 'active' : ''}" data-tab="entitlements">
+                <span class="settings-nav-icon">💎</span>
+                <span>${isTh ? 'สิทธิ์และใบอนุญาต' : 'Entitlements'}</span>
               </button>
             </nav>
 
@@ -6802,7 +6979,7 @@ console.log(initializeStudio(pdfStudio));`,
     // Account Settings Modal Category Navigation
     document.querySelectorAll('.settings-nav-item').forEach(item => {
       item.addEventListener('click', () => {
-        const tab = (item as HTMLElement).dataset.tab as 'profile' | 'security' | 'preferences' | 'storage';
+        const tab = (item as HTMLElement).dataset.tab as 'profile' | 'security' | 'preferences' | 'storage' | 'entitlements';
         if (tab) {
           this.profileActiveTab = tab;
           this.render();

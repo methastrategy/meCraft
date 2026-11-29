@@ -1095,37 +1095,98 @@ body, html {
 @media print {
   @page {
     size: A4 portrait;
-    margin: 20mm 20mm 20mm 20mm;
+    margin: 20mm 15mm;
   }
   html, body, .medoc-shell {
     background: #ffffff !important;
     color: #111827 !important;
     margin: 0 !important;
     padding: 0 !important;
-    font-family: var(--medoc-font-sans) !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    font-family: "TH Sarabun New", "Sarabun", "Inter", sans-serif !important;
   }
   .medoc-topbar,
+  .medoc-ribbon,
   .medoc-toolbar,
   .medoc-sidebar,
   .medoc-statusbar,
+  .medoc-ruler-bar,
   .medoc-gutter,
   .medoc-zen-exit-pill,
+  .medoc-modal-backdrop,
+  .medoc-markdown-split-pane,
   .medoc-dropdown,
   button,
-  input {
+  input,
+  select {
     display: none !important;
   }
   .medoc-workspace {
     display: block !important;
     margin: 0 !important;
     padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
   }
   .medoc-editor-pane {
-    display: none !important;
-  }
-  .medoc-preview-pane {
     display: block !important;
     width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .medoc-paper-canvas,
+  .medoc-paper-viewport {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+  .medoc-paper-sheet {
+    display: block !important;
+    width: 100% !important;
+    min-height: auto !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    zoom: 1 !important;
+    transform: none !important;
+  }
+  .medoc-paper-header,
+  .medoc-paper-footer {
+    border: none !important;
+  }
+  .medoc-paper-page {
+    width: 100% !important;
+    min-height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-family: "TH Sarabun New", "Sarabun", "Inter", sans-serif !important;
+    font-size: 16pt !important;
+    line-height: 1.7 !important;
+    letter-spacing: 0 !important;
+  }
+  .medoc-page-break {
+    display: block !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    color: transparent !important;
+    visibility: hidden !important;
+  }
+  .medoc-preview-pane {
     padding: 0 !important;
     margin: 0 !important;
     background: transparent !important;
@@ -1138,13 +1199,8 @@ body, html {
     background: transparent !important;
     color: #111827 !important;
     font-size: 16pt !important;
-    line-height: 1.6 !important;
-  }
-  .sarabun-mode .medoc-preview-container {
-    font-family: var(--medoc-font-sarabun) !important;
-    font-size: 16pt !important;
-    line-height: 1.5 !important;
-    text-align: justify !important;
+    line-height: 1.7 !important;
+    font-family: "TH Sarabun New", "Sarabun", "Inter", sans-serif !important;
   }
   h1, h2, h3, h4, h5, h6 {
     color: #111827 !important;

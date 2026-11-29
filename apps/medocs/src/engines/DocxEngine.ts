@@ -2,6 +2,7 @@
  * @file DocxEngine.ts
  * Native OpenXML (.docx) Parser & Generator for meDocs Studio
  * 100% In-Device Client-Side Processing using JSZip
+ * Compliant with Thai Sarabun New 16pt (sz 32) & OpenXML WordprocessingML Standard
  */
 
 import JSZip from 'jszip';
@@ -10,6 +11,18 @@ export interface DocxMetadata {
   title?: string;
   creator?: string;
   lastModified?: number;
+}
+
+export interface DocxExportOptions extends DocxMetadata {
+  margin?: 'normal' | 'narrow' | 'wide';
+  orientation?: 'portrait' | 'landscape';
+}
+
+export interface ParsedDocxResult {
+  html: string;
+  margin?: 'normal' | 'narrow' | 'wide';
+  orientation?: 'portrait' | 'landscape';
+  title?: string;
 }
 
 const CONTENT_TYPES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -43,7 +56,7 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     </w:rPrDefault>
     <w:pPrDefault>
       <w:pPr>
-        <w:spacing w:line="280" w:lineRule="auto" w:after="120"/>
+        <w:spacing w:line="320" w:lineRule="auto" w:after="120"/>
       </w:pPr>
     </w:pPrDefault>
   </w:docDefaults>
@@ -93,6 +106,20 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
       <w:szCs w:val="36"/>
     </w:rPr>
   </w:style>
+  <w:style w:type="paragraph" w:styleId="Quote">
+    <w:name w:val="Quote"/>
+    <w:basedOn w:val="Normal"/>
+    <w:next w:val="Normal"/>
+    <w:qFormat/>
+    <w:pPr>
+      <w:ind w:left="720" w:right="720"/>
+      <w:spacing w:before="120" w:after="120"/>
+    </w:pPr>
+    <w:rPr>
+      <w:i/>
+      <w:color w:val="4B5563"/>
+    </w:rPr>
+  </w:style>
 </w:styles>`;
 
 function escapeXml(str: string): string {
@@ -109,7 +136,7 @@ function escapeXml(str: string): string {
  */
 export async function exportHtmlToDocx(
   htmlContent: string,
-  metadata: DocxMetadata = {}
+  options: DocxExportOptions = {}
 ): Promise<Uint8Array> {
   const zip = new JSZip();
 
@@ -122,6 +149,19 @@ export async function exportHtmlToDocx(
   word.file('_rels/document.xml.rels', DOCUMENT_RELS_XML);
   word.file('styles.xml', STYLES_XML);
 
+  // Calculate page dimensions based on orientation (A4 standard: 210 x 297 mm)
+  // 1 mm = 56.7 twips | 210 mm = 11906 twips | 297 mm = 16838 twips
+  const isLandscape = options.orientation === 'landscape';
+  const pgW = isLandscape ? 16838 : 11906;
+  const pgH = isLandscape ? 11906 : 16838;
+  const orientAttr = isLandscape ? ' w:orient="landscape"' : ' w:orient="portrait"';
+
+  // Calculate margins
+  // 1 inch = 1440 twips (Normal: 1 in / 1440, Narrow: 0.5 in / 720, Wide: 1.5 in / 2160)
+  let marginTwips = 1440;
+  if (options.margin === 'narrow') marginTwips = 720;
+  else if (options.margin === 'wide') marginTwips = 2160;
+
   // Build document.xml from HTML
   const bodyXml = convertHtmlToOpenXmlBody(htmlContent);
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -130,8 +170,8 @@ export async function exportHtmlToDocx(
   <w:body>
     ${bodyXml}
     <w:sectPr>
-      <w:pgSz w:w="11906" w:h="16838" w:orient="portrait"/>
-      <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"
+      <w:pgSz w:w="${pgW}" w:h="${pgH}"${orientAttr}/>
+      <w:pgMar w:top="${marginTwips}" w:right="${marginTwips}" w:bottom="${marginTwips}" w:left="${marginTwips}"
                w:header="720" w:footer="720" w:gutter="0"/>
       <w:cols w:space="720"/>
       <w:docGrid w:linePitch="360"/>
@@ -153,6 +193,14 @@ export async function exportHtmlToDocx(
  * Parses binary .docx data (ArrayBuffer or Uint8Array) into clean HTML for WYSIWYG editing
  */
 export async function parseDocxToHtml(data: ArrayBuffer | Uint8Array): Promise<string> {
+  const result = await parseDocxPackage(data);
+  return result.html;
+}
+
+/**
+ * Detailed package parser returning both HTML and page layout metadata
+ */
+export async function parseDocxPackage(data: ArrayBuffer | Uint8Array): Promise<ParsedDocxResult> {
   const zip = await JSZip.loadAsync(data);
   const docXmlFile = zip.file('word/document.xml');
   if (!docXmlFile) {
@@ -160,7 +208,7 @@ export async function parseDocxToHtml(data: ArrayBuffer | Uint8Array): Promise<s
   }
 
   const xmlText = await docXmlFile.async('text');
-  return convertOpenXmlToHtml(xmlText);
+  return extractFromOpenXml(xmlText);
 }
 
 /**
@@ -194,18 +242,70 @@ function convertDomNodesToOpenXml(nodes: NodeListOf<ChildNode> | ChildNode[]): s
     const el = node as HTMLElement;
     const tag = el.tagName.toLowerCase();
 
+    // Check for explicit Page Break
+    if (
+      el.classList?.contains('medoc-page-break') ||
+      el.getAttribute('data-page-break') === 'true' ||
+      el.style?.pageBreakAfter === 'always'
+    ) {
+      xmlParts.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
+      continue;
+    }
+
     if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
       const styleId = tag === 'h1' ? 'Heading1' : tag === 'h2' ? 'Heading2' : 'Heading3';
       const align = el.style.textAlign || el.getAttribute('align') || '';
       const jcXml = align ? `<w:jc w:val="${mapHtmlAlignToOpenXml(align)}"/>` : '';
-      const text = el.textContent || '';
+      const runs = convertInlineNodesToRuns(el);
       xmlParts.push(`
         <w:p>
           <w:pPr>
             <w:pStyle w:val="${styleId}"/>
             ${jcXml}
           </w:pPr>
-          <w:r><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>
+          ${runs}
+        </w:p>
+      `);
+    } else if (tag === 'blockquote') {
+      const runs = convertInlineNodesToRuns(el);
+      xmlParts.push(`
+        <w:p>
+          <w:pPr>
+            <w:pStyle w:val="Quote"/>
+            <w:ind w:left="720" w:right="720"/>
+          </w:pPr>
+          ${runs}
+        </w:p>
+      `);
+    } else if (tag === 'pre') {
+      const text = el.textContent || '';
+      xmlParts.push(`
+        <w:p>
+          <w:pPr>
+            <w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/>
+          </w:pPr>
+          <w:r>
+            <w:rPr>
+              <w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>
+              <w:sz w:val="22"/>
+              <w:szCs w:val="22"/>
+            </w:rPr>
+            <w:t xml:space="preserve">${escapeXml(text)}</w:t>
+          </w:r>
+        </w:p>
+      `);
+    } else if (tag === 'div' && el.classList?.contains('medoc-math-display')) {
+      const mathText = el.textContent || el.getAttribute('data-latex') || '';
+      xmlParts.push(`
+        <w:p>
+          <w:pPr>
+            <w:jc w:val="center"/>
+            <w:shd w:val="clear" w:color="auto" w:fill="F8FAFC"/>
+          </w:pPr>
+          <w:r>
+            <w:rPr><w:i/></w:rPr>
+            <w:t xml:space="preserve">${escapeXml(mathText)}</w:t>
+          </w:r>
         </w:p>
       `);
     } else if (tag === 'table') {
@@ -216,16 +316,18 @@ function convertDomNodesToOpenXml(nodes: NodeListOf<ChildNode> | ChildNode[]): s
       let idx = 1;
       items.forEach(li => {
         const bulletPrefix = isOrdered ? `${idx++}. ` : '• ';
+        const runs = convertInlineNodesToRuns(li);
         xmlParts.push(`
           <w:p>
             <w:pPr>
               <w:ind w:left="720" w:hanging="360"/>
             </w:pPr>
-            <w:r><w:t xml:space="preserve">${escapeXml(bulletPrefix + (li.textContent || ''))}</w:t></w:r>
+            <w:r><w:t xml:space="preserve">${escapeXml(bulletPrefix)}</w:t></w:r>
+            ${runs}
           </w:p>
         `);
       });
-    } else if (tag === 'div' && el.classList.contains('medoc-paper-page')) {
+    } else if (tag === 'div' && el.classList?.contains('medoc-paper-page')) {
       // Recurse into page container
       xmlParts.push(convertDomNodesToOpenXml(el.childNodes));
     } else {
@@ -261,6 +363,8 @@ function convertInlineNodesToRuns(el: HTMLElement): string {
       const isItalic = cTag === 'i' || cTag === 'em' || cEl.style.fontStyle === 'italic';
       const isUnderline = cTag === 'u' || cEl.style.textDecoration?.includes('underline');
       const isStrike = cTag === 's' || cTag === 'strike' || cTag === 'del';
+      const isSub = cTag === 'sub';
+      const isSup = cTag === 'sup';
       const text = cEl.textContent || '';
 
       const rPrParts: string[] = [];
@@ -268,6 +372,13 @@ function convertInlineNodesToRuns(el: HTMLElement): string {
       if (isItalic) rPrParts.push('<w:i/>');
       if (isUnderline) rPrParts.push('<w:u w:val="single"/>');
       if (isStrike) rPrParts.push('<w:strike/>');
+      if (isSub) rPrParts.push('<w:vertAlign w:val="subscript"/>');
+      if (isSup) rPrParts.push('<w:vertAlign w:val="superscript"/>');
+
+      if (cEl.style.color) {
+        const hex = rgbOrHexToWordHex(cEl.style.color);
+        if (hex) rPrParts.push(`<w:color w:val="${hex}"/>`);
+      }
 
       const rPrXml = rPrParts.length > 0 ? `<w:rPr>${rPrParts.join('')}</w:rPr>` : '';
       runs.push(`<w:r>${rPrXml}<w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`);
@@ -275,6 +386,20 @@ function convertInlineNodesToRuns(el: HTMLElement): string {
   }
 
   return runs.length > 0 ? runs.join('') : `<w:r><w:t xml:space="preserve">${escapeXml(el.textContent || '')}</w:t></w:r>`;
+}
+
+function rgbOrHexToWordHex(color: string): string {
+  if (color.startsWith('#')) {
+    return color.replace('#', '').toUpperCase();
+  }
+  const rgbMatch = /rgba?\((\d+),\s*(\d+),\s*(\d+)/i.exec(color);
+  if (rgbMatch) {
+    const r = parseInt(rgbMatch[1], 10).toString(16).padStart(2, '0');
+    const g = parseInt(rgbMatch[2], 10).toString(16).padStart(2, '0');
+    const b = parseInt(rgbMatch[3], 10).toString(16).padStart(2, '0');
+    return `${r}${g}${b}`.toUpperCase();
+  }
+  return '';
 }
 
 function convertTableToOpenXml(table: HTMLElement): string {
@@ -345,35 +470,78 @@ function mapHtmlAlignToOpenXml(align: string): string {
  */
 function convertHtmlByRegex(html: string): string {
   const parts: string[] = [];
-  const lines = html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n')
-    .replace(/<\/h[1-6]>/gi, '\n')
-    .replace(/<\/div>/gi, '\n')
-    .split('\n');
+  const blockRegex = /(?:<div[^>]*class="[^"]*medoc-page-break[^"]*"[^>]*>[\s\S]*?<\/div>)|(?:<h([1-3])[^>]*>([\s\S]*?)<\/h\1>)|(?:<blockquote[^>]*>([\s\S]*?)<\/blockquote>)|(?:<pre[^>]*>([\s\S]*?)<\/pre>)|(?:<p[^>]*>([\s\S]*?)<\/p>)|(?:<li[^>]*>([\s\S]*?)<\/li>)|([^<]+)/gi;
 
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
+  let match: RegExpExecArray | null;
+  while ((match = blockRegex.exec(html)) !== null) {
+    const full = match[0].trim();
+    if (!full) continue;
 
-    // Check heading tag
-    const hMatch = /^<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/i.exec(trimmed);
-    if (hMatch) {
-      const level = hMatch[1];
+    if (full.includes('medoc-page-break') || full.includes('data-page-break')) {
+      parts.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
+    } else if (match[1]) {
+      // Heading 1-3
+      const level = match[1];
       const styleId = `Heading${level}`;
-      const innerRuns = parseInlineHtmlToRuns(hMatch[2]);
+      const inner = match[2];
+      const innerRuns = parseInlineHtmlToRuns(inner);
       parts.push(`
         <w:p>
           <w:pPr><w:pStyle w:val="${styleId}"/></w:pPr>
           ${innerRuns}
         </w:p>
       `);
-      continue;
-    }
-
-    const innerRuns = parseInlineHtmlToRuns(trimmed);
-    if (innerRuns) {
-      parts.push(`<w:p>${innerRuns}</w:p>`);
+    } else if (match[3]) {
+      // Blockquote
+      const inner = match[3];
+      const innerRuns = parseInlineHtmlToRuns(inner);
+      parts.push(`
+        <w:p>
+          <w:pPr><w:pStyle w:val="Quote"/><w:ind w:left="720" w:right="720"/></w:pPr>
+          ${innerRuns}
+        </w:p>
+      `);
+    } else if (match[4]) {
+      // Pre / Code
+      const text = match[4].replace(/<[^>]+>/g, '');
+      parts.push(`
+        <w:p>
+          <w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/></w:pPr>
+          <w:r>
+            <w:rPr>
+              <w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>
+              <w:sz w:val="22"/>
+              <w:szCs w:val="22"/>
+            </w:rPr>
+            <w:t xml:space="preserve">${escapeXml(text)}</w:t>
+          </w:r>
+        </w:p>
+      `);
+    } else if (match[5]) {
+      // Paragraph <p>
+      const inner = match[5];
+      const innerRuns = parseInlineHtmlToRuns(inner);
+      if (innerRuns) {
+        parts.push(`<w:p>${innerRuns}</w:p>`);
+      }
+    } else if (match[6]) {
+      // List item <li>
+      const inner = match[6];
+      const innerRuns = parseInlineHtmlToRuns(inner);
+      parts.push(`
+        <w:p>
+          <w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr>
+          <w:r><w:t xml:space="preserve">• </w:t></w:r>
+          ${innerRuns}
+        </w:p>
+      `);
+    } else if (match[7]) {
+      // Raw text outside tags
+      const raw = match[7].trim();
+      if (raw) {
+        const innerRuns = parseInlineHtmlToRuns(raw);
+        if (innerRuns) parts.push(`<w:p>${innerRuns}</w:p>`);
+      }
     }
   }
 
@@ -408,26 +576,52 @@ function parseInlineHtmlToRuns(html: string): string {
 }
 
 /**
- * Internal converter: OpenXML XML -> Clean HTML
+ * Internal parser: OpenXML XML -> Clean HTML + Metadata
  */
-function convertOpenXmlToHtml(xmlText: string): string {
+function extractFromOpenXml(xmlText: string): ParsedDocxResult {
   const htmlParts: string[] = [];
 
-  // Match paragraphs <w:p ...> ... </w:p>
+  // 1. Detect page layout metadata from <w:sectPr>
+  let orientation: 'portrait' | 'landscape' = 'portrait';
+  let margin: 'normal' | 'narrow' | 'wide' = 'normal';
+
+  const sectPrMatch = /<w:sectPr(?:\s+[^>]*)?>([\s\S]*?)<\/w:sectPr>/i.exec(xmlText);
+  if (sectPrMatch) {
+    const sectContent = sectPrMatch[1];
+    if (sectContent.includes('w:orient="landscape"')) {
+      orientation = 'landscape';
+    }
+    const marMatch = /<w:pgMar\s+[^>]*w:left="(\d+)"/i.exec(sectContent);
+    if (marMatch) {
+      const leftTwips = parseInt(marMatch[1], 10);
+      if (leftTwips <= 800) margin = 'narrow';
+      else if (leftTwips >= 2000) margin = 'wide';
+    }
+  }
+
+  // 2. Match paragraphs <w:p ...> ... </w:p>
   const pRegex = /<w:p(?:\s+[^>]*)?>([\s\S]*?)<\/w:p>/g;
   let pMatch: RegExpExecArray | null;
 
   while ((pMatch = pRegex.exec(xmlText)) !== null) {
     const pContent = pMatch[1];
 
+    // Check for page break
+    if (/<w:br\s+[^>]*w:type="page"/i.test(pContent)) {
+      htmlParts.push('<div class="medoc-page-break" data-page-break="true" style="page-break-after: always; border-top: 2px dashed #9ca3af; margin: 24px 0; text-align: center; color: #6b7280; font-size: 11px;">[ตัวแบ่งหน้ากระดาษ A4]</div><p><br></p>');
+      continue;
+    }
+
     // Determine heading style
     let headingLevel = 0;
+    let isQuote = false;
     const styleMatch = /<w:pStyle\s+w:val="([^"]+)"/i.exec(pContent);
     if (styleMatch) {
       const styleName = styleMatch[1].toLowerCase();
       if (styleName.includes('heading1') || styleName.includes('heading 1')) headingLevel = 1;
       else if (styleName.includes('heading2') || styleName.includes('heading 2')) headingLevel = 2;
       else if (styleName.includes('heading3') || styleName.includes('heading 3')) headingLevel = 3;
+      else if (styleName.includes('quote')) isQuote = true;
     }
 
     // Determine alignment
@@ -481,12 +675,14 @@ function convertOpenXmlToHtml(xmlText: string): string {
 
     if (headingLevel > 0) {
       htmlParts.push(`<h${headingLevel}${alignStyle}>${pInnerHtml}</h${headingLevel}>`);
+    } else if (isQuote) {
+      htmlParts.push(`<blockquote style="border-left: 3px solid #cbd5e1; padding-left: 14px; margin: 12px 0; color: #4b5563; font-style: italic;">${pInnerHtml}</blockquote>`);
     } else {
       htmlParts.push(`<p${alignStyle}>${pInnerHtml}</p>`);
     }
   }
 
-  // Also extract tables if present
+  // 3. Extract tables if present
   const tblRegex = /<w:tbl(?:\s+[^>]*)?>([\s\S]*?)<\/w:tbl>/g;
   let tblMatch: RegExpExecArray | null;
   while ((tblMatch = tblRegex.exec(xmlText)) !== null) {
@@ -494,6 +690,7 @@ function convertOpenXmlToHtml(xmlText: string): string {
     const trRegex = /<w:tr(?:\s+[^>]*)?>([\s\S]*?)<\/w:tr>/g;
     let trMatch: RegExpExecArray | null;
     let rowsHtml = '';
+    let isFirstRow = true;
 
     while ((trMatch = trRegex.exec(tblContent)) !== null) {
       const trContent = trMatch[1];
@@ -510,14 +707,20 @@ function convertOpenXmlToHtml(xmlText: string): string {
         while ((ct = cellTextMatch.exec(tcContent)) !== null) {
           cText += ct[1];
         }
-        cellsHtml += `<td>${cText}</td>`;
+        const cellTag = isFirstRow ? 'th' : 'td';
+        cellsHtml += `<${cellTag}>${cText}</${cellTag}>`;
       }
       rowsHtml += `<tr>${cellsHtml}</tr>`;
+      isFirstRow = false;
     }
     if (rowsHtml) {
-      htmlParts.push(`<table class="medoc-table">${rowsHtml}</table>`);
+      htmlParts.push(`<table class="medoc-table" style="width: 100%; border-collapse: collapse; margin: 16px 0;">${rowsHtml}</table>`);
     }
   }
 
-  return htmlParts.join('\n');
+  return {
+    html: htmlParts.join('\n'),
+    margin,
+    orientation,
+  };
 }

@@ -3,7 +3,11 @@
 }
 
 @media print {
-  .medoc-paper-sheet { zoom: 1 !important; }
+  .medoc-paper-sheet {
+    zoom: 1 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
 }
 
 @media screen {

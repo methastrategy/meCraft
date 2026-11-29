@@ -12,6 +12,8 @@ import { exportMarkdownToPdf, downloadPdf, printDocument, hasThaiOrNonWinAnsi } 
 import { exportHtmlToDocx, parseDocxToHtml } from '../engines/DocxEngine.js';
 import { SteamStartupSplash, DesktopGoogleAuthModal } from '@mecraft/studio-shell';
 import { toggleThaiNumerals } from '@mecraft/core-bridge';
+import { applyThaiWordBreaksToHtml } from '../engines/ThaiWordBreaker.js';
+import katex from 'katex';
 
 export class WriterApp {
   private container: HTMLElement;
@@ -185,6 +187,8 @@ export class WriterApp {
                     <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-sup" title="ตัวยก">X²</button>
                     <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-h1" title="หัวข้อหลัก H1">H1</button>
                     <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-h2" title="หัวข้อย่อย H2">H2</button>
+                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-h3" title="หัวข้อย่อย H3">H3</button>
+                    <button type="button" class="medoc-ribbon-btn-sm" id="btn-fmt-quote" title="อ้างอิง Blockquote">❝❞</button>
                     <input type="color" id="picker-text-color" value="#111827" title="สีตัวอักษร" style="width: 24px; height: 22px; padding: 0; border: none; cursor: pointer;" />
                   </div>
                 </div>
@@ -307,6 +311,9 @@ export class WriterApp {
                   </button>
                   <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-sarabun" title="สลับแบบอักษร TH Sarabun New 16pt">
                     🇹🇭 สารบรรณราชการ
+                  </button>
+                  <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-wordbreak" title="ตัดคำภาษาไทยอัตโนมัติ (Intl.Segmenter)">
+                    🇹🇭 ตัดคำภาษาไทย
                   </button>
                 </div>
                 <div class="medoc-ribbon-group-title">ภาษาไทย & งานสารบรรณ</div>
@@ -695,6 +702,8 @@ export class WriterApp {
     document.getElementById('btn-fmt-sup')?.addEventListener('click', () => this.execFormat('superscript'));
     document.getElementById('btn-fmt-h1')?.addEventListener('click', () => this.execFormat('formatBlock', '<h1>'));
     document.getElementById('btn-fmt-h2')?.addEventListener('click', () => this.execFormat('formatBlock', '<h2>'));
+    document.getElementById('btn-fmt-h3')?.addEventListener('click', () => this.execFormat('formatBlock', '<h3>'));
+    document.getElementById('btn-fmt-quote')?.addEventListener('click', () => this.execFormat('formatBlock', '<blockquote>'));
     document.getElementById('picker-text-color')?.addEventListener('change', (e) => {
       this.execFormat('foreColor', (e.target as HTMLInputElement).value);
     });
@@ -774,7 +783,14 @@ export class WriterApp {
     });
 
     document.getElementById('btn-ins-math')?.addEventListener('click', () => {
-      this.insertHtmlAtSelection('<div class="medoc-math-display" style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 14px; margin: 12px 0; border-radius: 6px;">$$E = mc^2$$</div><p><br></p>');
+      const formula = prompt('ระบุสูตรคณิตศาสตร์ LaTeX (เช่น E = mc^2 หรือ \\frac{a}{b}):', 'E = mc^2') || 'E = mc^2';
+      let renderedHtml = formula;
+      try {
+        renderedHtml = katex.renderToString(formula, { displayMode: true, throwOnError: false });
+      } catch {
+        renderedHtml = `$$${escapeHtml(formula)}$$`;
+      }
+      this.insertHtmlAtSelection(`<div class="medoc-math-display" data-latex="${escapeHtml(formula)}" style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 14px; margin: 12px 0; border-radius: 6px; text-align: center;">${renderedHtml}</div><p><br></p>`);
     });
 
     document.getElementById('btn-ins-mermaid')?.addEventListener('click', () => {
@@ -809,6 +825,14 @@ export class WriterApp {
       this.updateStatusTelemetry();
     });
     document.getElementById('btn-ribbon-sarabun')?.addEventListener('click', () => this.toggleSarabunMode());
+    document.getElementById('btn-ribbon-wordbreak')?.addEventListener('click', () => {
+      const current = this.paperPageEl.innerHTML;
+      const converted = applyThaiWordBreaksToHtml(current);
+      this.paperPageEl.innerHTML = converted;
+      this.vault.updateDocumentContent(this.activeDoc.id, converted);
+      this.statusSaveStateEl.textContent = 'ตัดคำภาษาไทยแล้ว ●';
+      this.updateStatusTelemetry();
+    });
     document.getElementById('btn-ribbon-recovery')?.addEventListener('click', () => this.openRecoveryJournal());
     document.getElementById('btn-ribbon-backup')?.addEventListener('click', () => {
       const backup = this.vault.backupDocument(this.activeDoc.id);
@@ -998,6 +1022,7 @@ export class WriterApp {
     ['normal', 'narrow', 'wide'].forEach(m => {
       document.getElementById(`btn-margin-${m}`)?.classList.toggle('active', m === margin);
     });
+    this.updateStatusTelemetry();
   }
 
   public setOrientation(orientation: 'portrait' | 'landscape'): void {
@@ -1009,6 +1034,7 @@ export class WriterApp {
     this.applyFitWidth();
     document.getElementById('btn-orient-portrait')?.classList.toggle('active', orientation === 'portrait');
     document.getElementById('btn-orient-landscape')?.classList.toggle('active', orientation === 'landscape');
+    this.updateStatusTelemetry();
   }
 
   private applyFitWidth(): void {
@@ -1099,7 +1125,10 @@ export class WriterApp {
 
   public async exportDocx(): Promise<void> {
     const html = this.paperPageEl.innerHTML || this.activeDoc.content;
-    const bytes = await this.vault.exportDocxFile(this.activeDoc, html);
+    const bytes = await this.vault.exportDocxFile(this.activeDoc, html, {
+      margin: this.paperMargin,
+      orientation: this.paperOrientation,
+    });
     if (bytes) {
       this.statusSaveStateEl.textContent = 'บันทึก DOCX แล้ว';
     }
@@ -1345,6 +1374,8 @@ export class WriterApp {
         htmlParts.push(`<h2>${escapeHtml(trimmed.slice(3))}</h2>`);
       } else if (trimmed.startsWith('### ')) {
         htmlParts.push(`<h3>${escapeHtml(trimmed.slice(4))}</h3>`);
+      } else if (trimmed.startsWith('> ')) {
+        htmlParts.push(`<blockquote>${escapeHtml(trimmed.slice(2))}</blockquote>`);
       } else if (trimmed.startsWith('- ')) {
         htmlParts.push(`<ul><li>${escapeHtml(trimmed.slice(2))}</li></ul>`);
       } else {
@@ -1354,10 +1385,36 @@ export class WriterApp {
     return htmlParts.join('\n');
   }
 
+  public calculateA4PageCount(): number {
+    const isLandscape = this.paperOrientation === 'landscape';
+    let marginPx = 96;
+    if (this.paperMargin === 'narrow') marginPx = 48;
+    else if (this.paperMargin === 'wide') marginPx = 144;
+
+    const totalHeight = isLandscape ? 794 : 1123;
+    const printableHeight = Math.max(300, totalHeight - (marginPx * 2));
+    const contentHeight = this.paperPageEl?.scrollHeight || 0;
+
+    let pageBreakCount = 0;
+    if (this.paperPageEl) {
+      const breaksByClass = this.paperPageEl.querySelectorAll?.('.medoc-page-break')?.length || 0;
+      const breaksByAttr = this.paperPageEl.querySelectorAll?.('[data-page-break]')?.length || 0;
+      pageBreakCount = Math.max(breaksByClass, breaksByAttr);
+      if (pageBreakCount === 0 && this.paperPageEl.innerHTML) {
+        const matches = this.paperPageEl.innerHTML.match(/medoc-page-break/g);
+        pageBreakCount = matches ? matches.length : 0;
+      }
+    }
+    const basePages = Math.max(1, Math.ceil(contentHeight / printableHeight));
+    return basePages + pageBreakCount;
+  }
+
   private updateStatusTelemetry(): void {
     const text = this.paperPageEl.textContent || '';
     const stats = computeDocumentStats(text);
-    this.statusPageCountEl.textContent = "กระดาษ A4";
+    const pages = this.calculateA4PageCount();
+    const orientLabel = this.paperOrientation === 'landscape' ? 'แนวนอน' : 'แนวตั้ง';
+    this.statusPageCountEl.textContent = `A4 (${orientLabel}) · ${pages} หน้า`;
     this.statusWordCountEl.textContent = `${stats.words.toLocaleString()} คำ`;
     this.statusCharCountEl.textContent = `${stats.characters.toLocaleString()} ตัวอักษร`;
     this.statusReadingTimeEl.textContent = `~${stats.readingTimeMinutes} นาที`;
