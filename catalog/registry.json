@@ -436,7 +436,7 @@
           "type": "web-app",
           "stability": "stable",
           "version": "1.0.4",
-          "url": "https://mecrafts.vercel.app/medocs/"
+          "url": "https://medocument.vercel.app/"
         },
         {
           "platform": "windows",
