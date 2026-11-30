@@ -275,7 +275,7 @@ describe('meDoc Studio — VaultManager', () => {
     }
   });
 
-  it('sanitizes HTML-prefixed .md/.txt imports while preserving plain markdown imports', async () => {
+  it('sanitizes HTML-prefixed Markdown imports while preserving plain Markdown source', async () => {
     const xssFile = {
       name: 'untrusted.md',
       text: async () => '<img src="x" onerror="alert(1)"><script>steal()</script><p>Safe body</p>',
@@ -292,5 +292,19 @@ describe('meDoc Studio — VaultManager', () => {
     } as unknown as File;
     const plainDoc = await vault.importFile(mdFile);
     expect(plainDoc.content).toBe(plainMd);
+  });
+
+  it('keeps literal markup and the original extension when importing plain text', async () => {
+    const content = '<ตัวอย่าง>\r\n  ข้อความที่เว้นวรรค';
+    const doc = await vault.importFile(new File([content], 'sample.TXT', { type: 'text/plain' }));
+    expect(doc).toMatchObject({ name: 'sample.TXT', format: 'text', content });
+    vault.renameDocument(doc.id, 'renamed');
+    expect(doc.name).toBe('renamed.txt');
+  });
+
+  it('keeps the long Markdown extension when opening a local document', async () => {
+    const content = '# เอกสาร\n\n**ข้อความเดิม**';
+    const doc = await vault.importFile(new File([content], 'sample.markdown', { type: 'text/markdown' }));
+    expect(doc).toMatchObject({ name: 'sample.markdown', format: 'markdown', content });
   });
 });

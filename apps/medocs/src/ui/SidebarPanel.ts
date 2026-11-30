@@ -86,7 +86,7 @@ export class SidebarPanel {
       .map(doc => {
         const isDocx = doc.format === 'docx' || doc.name.toLowerCase().endsWith('.docx');
         const badgeClass = isDocx ? 'medoc-doc-badge--docx' : 'medoc-doc-badge--md';
-        const badgeLabel = isDocx ? 'DOCX' : 'MD';
+        const badgeLabel = isDocx ? 'DOCX' : doc.format === 'text' ? 'TXT' : 'MD';
         const isActive = doc.id === activeDocId;
         return `
           <div class="medoc-doc-list-item ${isActive ? 'active' : ''}" data-doc-id="${escapeHtml(doc.id)}">

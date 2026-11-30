@@ -4,8 +4,8 @@
 <div align="center">
   <img src="./.github/assets/icon.png" alt="meDocs Icon" width="84" height="84" />
   <h1>meDocs</h1>
-  <p><strong>Distraction-Free Markdown Typewriter & KaTeX Studio</strong></p>
-  <p>โปรแกรมพิมพ์งานไร้สิ่งรบกวน Markdown, สมการ KaTeX และผัง Mermaid สด</p>
+  <p><strong>Full WYSIWYG A4 Word (.docx), Thai Typography & KaTeX Document Studio</strong></p>
+  <p>สตูดิโอเอกสารกระดาษ A4 เสมือนจริง รองรับไฟล์ Word (.docx) ภาษาไทยสารบรรณ และสมการ KaTeX</p>
   <p>
     [![Status](https://img.shields.io/badge/Status-Active%20v1.0.4-10b981?style=for-the-badge)](https://mecrafts.vercel.app/medocs/)
     <a href="https://mecrafts.vercel.app/medocs/"><img src="https://img.shields.io/badge/Web%20Studio-Open%20App-6366f1?style=for-the-badge&logo=vercel&logoColor=white" alt="Web Studio" /></a>
@@ -20,19 +20,19 @@
 
 ## 📌 Overview
 
-Distraction-free typography, split-view real-time Markdown, live KaTeX LaTeX equations, inline Mermaid diagrams, and instant zero-cloud PDF/DOCX generation.
+Word-class WYSIWYG A4 page editing on Web and Windows Desktop with pure client-side OpenXML (.docx) import/export, accurate Thai word breaking, KaTeX math, tables, and 100% in-device RAM privacy.
 
-ตัวพิมพ์ไร้สิ่งรบกวน, หน้าต่างแยกซ้าย-ขวาพิมพ์ Markdown และสมการ KaTeX สด, ไดอะแกรม Mermaid เวกเตอร์ และสร้างเอกสารสิ่งพิมพ์ PDF/DOCX ในเครื่อง 100%
+แก้ไขเอกสารบนหน้ากระดาษ A4 เสมือนจริงทั้งบนเว็บและเดสก์ท็อป เปิด/บันทึกไฟล์ Word (.docx) ครบทั้งตาราง รูปภาพ รายการ และหัวท้ายกระดาษ ตัดคำภาษาไทยแม่นยำ พร้อมสมการ KaTeX ในเครื่อง 100%
 
 ### ✨ Capabilities
 
 | English | ภาษาไทย |
 | :--- | :--- |
-| Split-View Real-Time Markdown & KaTeX Engine | หน้าต่างแยกซ้าย-ขวาพิมพ์ Markdown และ KaTeX สด |
-| Inline Mermaid Vector Diagrams & Syntax Highlighting | เรนเดอร์ Mermaid ไดอะแกรมเวกเตอร์และเน้นสีโค้ด |
-| Distraction-Free Zen Fullscreen Focus Mode | โหมด Zen ไร้สิ่งรบกวนเขียนงานสบายตาระดับสมาธิ |
-| Client-Side Instant PDF Publishing via pdf-lib | สร้าง PDF สิ่งพิมพ์ในหน่วยความจำเครื่องผ่าน pdf-lib |
-| Local-First Vault & Dynamic Outline Heading Jump | ระบบจัดเก็บไฟล์ในเครื่องและกระโดดตามหัวข้อ Outline |
+| WYSIWYG A4 Paper Canvas with Word-Style Ruler, Margins & Portrait/Landscape | กระดาษ A4 เสมือนจริงพร้อมไม้บรรทัด ระยะขอบ และการจัดวางแนวตั้ง/แนวนอน |
+| Pure Client-Side OpenXML (.docx) Import/Export (Tables, Images, Lists, Headers/Footers) | เปิดและส่งออกไฟล์ Word (.docx) ครบทั้งตาราง รูปภาพ รายการ และหัวท้ายกระดาษในเครื่อง |
+| Thai Official Typography (TH Sarabun New 16pt, Intl.Segmenter Word Break & Thai Numerals) | มาตรฐานงานสารบรรณไทย TH Sarabun New 16pt ตัดคำภาษาไทยอัตโนมัติ และสลับเลขไทย |
+| Interactive KaTeX Math, Contextual Floating Toolbars & Markdown Split Mode | แทรกแก้ไขสมการ KaTeX แถบเครื่องมือลอยอัจฉริยะ และโหมดแยกโค้ด Markdown |
+| Dual Desktop & Standalone Web Studio Architecture (100% In-Device RAM Privacy) | รองรับทั้งแอป Windows Desktop และ Standalone Web Studio (100% In-Device RAM Privacy) |
 
 - **Supported Formats:** `MD` · `MARKDOWN` · `PDF` · `DOCX` · `TXT`
 - **Privacy Standard:** 100% In-Device RAM Execution — zero cloud uploads, zero telemetry.

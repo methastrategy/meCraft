@@ -2,6 +2,8 @@
 
 | What (สิ่งที่เกิดขึ้น/ได้เรียนรู้) | Why (เหตุผล/รากเหง้าปัญหา) | How (วิธีการแก้/มาตรฐานปฏิบัติ) | Scope (ขอบเขตที่มีผล) |
 |:---|:---|:---|:---|
+| meDocs บันทึกไฟล์โดยตรงบน Chromium | ตัวเลือกไฟล์และสิทธิ์เขียนต้องอาศัยการกดปุ่มของผู้ใช้ | เปิดตัวเลือกและขอสิทธิ์เขียนก่อนแปลง DOCX เก็บ file handle ในหน่วยความจำตาม ID เอกสาร และยืนยันผลหลังปิด writable stream | `apps/medocs` / File System Access |
+| meDocs PWA ใน monorepo | เว็บ standalone ใช้ service worker ขอบเขตราก ส่วนพอร์ทัลส่ง meDocs ที่ `/medocs/` | เปิด PWA เฉพาะโหมด `standalone` และใช้ asset จาก `web-public` โปรเจกต์ Vercel ตั้ง Root Directory เป็น `apps/medocs` พร้อมให้ build เข้าถึง source ของ workspaces | `apps/medocs` / Vite / Vercel |
 | Monorepo PostCSS Token Import Failure | Vite alias `@mecraft/ui-tokens` ชี้เฉพาะ `.ts` ทำให้ `@import 'tokens.css'` พัง | กำหนด explicit alias สำหรับ `@mecraft/ui-tokens/tokens.css` ใน `vite.config.ts` ทุกแอปเสมอ | Monorepo Apps / Vite |
 | Triplicated Image Engine Drift | โค้ด `photo-processor.ts` ถูกก็อปปี้ไว้ 3 ที่ (`src/`, `mepdf/`, `mephoto/`) ทำให้การอัปเกรดไม่ซิงก์กัน | สกัดเป็นแพ็กเกจกลาง `@mecraft/photo-core` และให้ทุกแอป import จากแพ็กเกจเดียว | Core Engines / Packages |
 | Ghost Monorepo Test Inflation | โฟลเดอร์ `tests/` เดิมที่ Root ทำให้ Vitest รันเทสต์ซ้ำซ้อน 370 tests (ซ้ำ 2 รอบ) | ใช้ `vitest.workspace.ts` คุม workspace ชัดเจน และล้างโฟลเดอร์ Root ให้เหลือเฉพาะ orchestrator | Testing / Vitest |

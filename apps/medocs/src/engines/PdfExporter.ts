@@ -4,7 +4,6 @@
  * Powered by pdf-lib · 100% In-Device RAM Privacy
  */
 
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 
 export interface PdfExportOptions {
   title?: string;
@@ -92,6 +91,7 @@ export async function exportMarkdownToPdf(
   const pageHeight = pageSize === 'A4' ? 841.89 : 792;
   const contentWidth = pageWidth - margin * 2;
 
+  const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(title);
   pdfDoc.setAuthor(author);

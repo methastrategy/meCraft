@@ -11,6 +11,10 @@ import { exportHtmlToDocx, parseDocxPackage } from '../engines/DocxEngine.js';
 import { sanitizeDocumentHtml, toggleThaiNumeralsInHtml } from '../engines/HtmlSanitizer.js';
 import { applyThaiWordBreaksToHtml } from '../engines/ThaiWordBreaker.js';
 import {
+  DOCX_MIME, downloadFile, isDesktop, isDocumentFile, pickDocument, pickSaveDestination,
+  readImageDataUrl, supportsFilePicker, writeBrowserFile, type WritableFileHandle,
+} from '../engines/BrowserFiles.js';
+import {
   RibbonToolbar,
   renderTopbarAndRibbonHtml,
   type RibbonTabId,
@@ -58,7 +62,8 @@ export class WriterApp {
   private paperMargin: PaperMarginMode = 'normal';
   private paperOrientation: PaperOrientationMode = 'portrait';
   private renderDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-  private pendingImportFile: File | null = null;
+  private pendingImport: { file: File; handle?: WritableFileHandle } | null = null;
+  private importInProgress = false;
 
   private ribbonToolbar = new RibbonToolbar();
   private sidebarPanel!: SidebarPanel;
@@ -266,6 +271,15 @@ export class WriterApp {
     });
     this.paperPageEl.addEventListener('input', () => this.syncPaperToVault());
     this.paperPageEl.addEventListener('paste', (e: Event) => this.handlePaperPaste(e as ClipboardEvent));
+    this.paperPageEl.addEventListener('dragover', (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+    });
+    this.paperPageEl.addEventListener('drop', (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes('Files')) {
+        event.preventDefault();
+        void this.handleFileDrop(event);
+      }
+    });
 
     const syncHeaderFooter = () => {
       this.statusSaveStateEl.textContent = 'กำลังแก้ไข ●';
@@ -280,7 +294,9 @@ export class WriterApp {
 
     this.textareaEl.addEventListener('input', () => {
       this.statusSaveStateEl.textContent = 'กำลังแก้ไข ●';
-      this.paperPageEl.innerHTML = this.textareaEl.value;
+      this.paperPageEl.innerHTML = this.activeDoc.format === 'text'
+        ? this.plainTextToHtml(this.textareaEl.value)
+        : sanitizeDocumentHtml(this.textareaEl.value);
       this.vault.updateDocumentContent(this.activeDoc.id, this.textareaEl.value);
       this.updateLineNumbers();
       this.updateStatusTelemetry();
@@ -322,14 +338,7 @@ export class WriterApp {
     });
     this.fileInputEl.addEventListener('change', async () => {
       const files = this.fileInputEl.files;
-      if (files && files.length > 0) {
-        try {
-          await this.handleFileSelected(files[0]);
-        } catch {
-          this.pendingImportFile = null;
-          this.modalManager.showToast('เปิดเอกสารไม่สำเร็จ โปรดตรวจรูปแบบไฟล์แล้วลองอีกครั้ง', 'warning');
-        }
-      }
+      if (files?.length) await this.openDocumentFile(() => files[0]);
       this.fileInputEl.value = '';
     });
 
@@ -444,6 +453,11 @@ export class WriterApp {
   }
 
   private handleWindowKeydown(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && !this.safeImportModalEl.hidden) {
+      e.preventDefault();
+      this.closeSafeImport();
+      return;
+    }
     if (this.modalManager.handleKeydown(e) || e.isComposing) return;
     const mod = e.ctrlKey || e.metaKey;
     const key = (e.key || '').toLowerCase();
@@ -451,7 +465,8 @@ export class WriterApp {
       ? e.target instanceof HTMLElement && this.paperSheetEl.contains(e.target)
       : this.paperSheetEl.contains(e.target as any);
 
-    if (mod && !e.shiftKey && key === 's') { e.preventDefault?.(); void this.saveCurrentDocument(); }
+    if (mod && !e.altKey && key === 's') { e.preventDefault?.(); if (!e.repeat) void this.saveCurrentDocument(e.shiftKey); }
+    else if (mod && !e.altKey && !e.shiftKey && key === 'o') { e.preventDefault?.(); if (!e.repeat) void this.triggerFilePicker(); }
     else if (mod && !e.shiftKey && (e.key === '\\' || e.code === 'Backslash')) { e.preventDefault?.(); this.toggleSidebar(); }
     else if (mod && !e.shiftKey && key === 'f') { e.preventDefault?.(); this.findReplaceBar.open(); }
     else if (mod && !e.shiftKey && key === 'h') {
@@ -487,7 +502,7 @@ export class WriterApp {
   }
 
   private syncPaperToVault(statusLabel = 'กำลังแก้ไข ●'): void {
-    const content = this.paperPageEl.innerHTML;
+    const content = this.activeDoc.format === 'text' ? this.paperPageEl.innerText : this.paperPageEl.innerHTML;
     this.statusSaveStateEl.textContent = statusLabel;
     this.vault.updateDocumentContent(this.activeDoc.id, content);
     this.textareaEl.value = content;
@@ -556,7 +571,7 @@ export class WriterApp {
     this.paperPageEl?.focus?.();
     if (typeof window !== 'undefined' && typeof window.getSelection === 'function') {
       const sel = window.getSelection();
-      if (sel && sel.rangeCount > 0) {
+      if (sel && sel.rangeCount > 0 && this.paperPageEl.contains(sel.getRangeAt(0).commonAncestorContainer)) {
         const range = sel.getRangeAt(0);
         range.deleteContents();
         const el = document.createElement('div');
@@ -590,7 +605,6 @@ export class WriterApp {
       const insertion = selected ? `${prefix}${selected}${suffix}` : `${prefix}${placeholder}${suffix}`;
       this.textareaEl.value = val.substring(0, start) + insertion + val.substring(end);
       this.textareaEl.selectionStart = this.textareaEl.selectionEnd = start + insertion.length;
-      if (this.paperPageEl) this.paperPageEl.innerHTML = this.textareaEl.value;
       this.dispatchInputEvent(this.textareaEl);
     } else {
       this.insertHtmlAtSelection(`${prefix}${placeholder}${suffix}`);
@@ -734,7 +748,15 @@ export class WriterApp {
     if (this.saveInProgress) return;
     this.findReplaceBar?.clearHighlights();
     const doc = this.activeDoc;
-    const content = this.viewMode === 'split' ? this.textareaEl.value : this.paperPageEl.innerHTML;
+    const desktop = isDesktop();
+    const paperHtml = this.paperPageEl.innerHTML;
+    const format = doc.format ?? 'markdown';
+    const unchangedMarkdown = !desktop && format === 'markdown' && !doc.content.trimStart().startsWith('<')
+      && paperHtml === this.markdownToInitialHtml(doc.content);
+    let content = this.viewMode === 'split' ? this.textareaEl.value : unchangedMarkdown ? doc.content : paperHtml;
+    if (format === 'text' && this.viewMode !== 'split') {
+      content = paperHtml === this.plainTextToHtml(doc.content) ? doc.content : this.paperPageEl.innerText;
+    }
     if (doc.content !== content) this.vault.updateDocumentContent(doc.id, content);
     const headerHtml = this.paperHeaderEl?.innerHTML ?? doc.headerHtml ?? '';
     const footerHtml = this.paperFooterEl?.innerHTML ?? doc.footerHtml ?? '';
@@ -742,38 +764,60 @@ export class WriterApp {
       this.vault.updateDocumentHeaderFooter(doc.id, headerHtml, footerHtml);
     }
     this.vault.flushPersist();
-    if (!(window as any).__TAURI_INTERNALS__) {
-      this.statusSaveStateEl.textContent = 'ฉบับร่างในแอป';
-      return;
-    }
-
+    const isDocx = format === 'docx';
+    const name = doc.name;
+    const margin = doc.margin ?? this.paperMargin;
+    const orientation = doc.orientation ?? this.paperOrientation;
+    const isPlainText = format === 'text';
+    const getData = () => isDocx
+      ? exportHtmlToDocx(content, { title: name, margin, orientation, headerHtml, footerHtml })
+      : Promise.resolve(content);
+    const getBlob = async () => {
+      const data = await getData();
+      const type = isDocx ? DOCX_MIME : isPlainText ? 'text/plain;charset=utf-8' : 'text/markdown;charset=utf-8';
+      return new Blob([typeof data === 'string' ? data : new Uint8Array(data)], { type });
+    };
+    const unchanged = () => doc.content === content && doc.name === name
+      && (doc.headerHtml ?? '') === headerHtml && (doc.footerHtml ?? '') === footerHtml
+      && (doc.margin ?? margin) === margin && (doc.orientation ?? orientation) === orientation;
     this.saveInProgress = true;
     this.statusSaveStateEl.textContent = 'กำลังบันทึก…';
     let status = 'บันทึกไม่สำเร็จ';
     try {
-      const data = doc.format === 'docx'
-        ? await exportHtmlToDocx(content, {
-            title: doc.name,
-            margin: doc.margin ?? this.paperMargin,
-            orientation: doc.orientation ?? this.paperOrientation,
-            headerHtml,
-            footerHtml,
-          })
-        : content;
-      const fileName = doc.format === 'docx' && !doc.path && !doc.name.startsWith('Untitled')
-        ? doc.name.replace(/\.docx$/i, ' - copy.docx')
-        : doc.name;
-      const result = await this.vault.saveToNativeDisk(fileName, data, saveAs ? undefined : doc.path);
-      if (result.status === 'saved') {
+      if (desktop) {
+        const fileName = isDocx && !doc.path && !name.startsWith('Untitled')
+          ? name.replace(/\.docx$/i, ' - copy.docx')
+          : name;
+        const result = await this.vault.saveToNativeDisk(fileName, await getData(), saveAs ? undefined : doc.path);
+        if (result.status === 'cancelled') {
+          status = doc.isDirty ? 'ยังไม่ได้บันทึก' : 'ยกเลิกการบันทึก';
+          return;
+        }
+        if (result.status === 'failed') return;
         doc.path = result.path;
-        if (doc.content === content) this.vault.markSaved(doc.id);
-        else this.vault.persist();
-        status = doc.isDirty ? 'มีการแก้ไข' : 'บันทึกแล้ว';
-      } else if (result.status === 'cancelled') {
-        status = doc.isDirty ? 'ยังไม่ได้บันทึก' : 'ยกเลิกการบันทึก';
+      } else {
+        const existing = saveAs ? undefined : this.vault.getBrowserFile(doc.id);
+        const handle = existing ?? (supportsFilePicker('save') ? await pickSaveDestination(name, format) : undefined);
+        if (!handle) {
+          const ext = isDocx ? '.docx' : isPlainText ? '.txt' : '.md';
+          const fileName = !isDocx && !isPlainText && /\.markdown$/i.test(name) ? name : name.replace(/\.[^.]+$/, '') + ext;
+          downloadFile(fileName, await getBlob());
+          status = unchanged() ? 'ส่งไฟล์ให้เบราว์เซอร์ดาวน์โหลดแล้ว' : 'มีการแก้ไข';
+          this.modalManager.showToast('ส่งไฟล์ให้เบราว์เซอร์ดาวน์โหลดแล้ว', 'success');
+          return;
+        }
+        await writeBrowserFile(handle, getBlob);
+        this.vault.setBrowserFile(doc.id, handle);
       }
-    } catch {
-      status = 'บันทึกไม่สำเร็จ';
+      if (unchanged()) this.vault.markSaved(doc.id);
+      else this.vault.persist();
+      status = unchanged() ? 'บันทึกแล้ว' : 'มีการแก้ไข';
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        status = doc.isDirty ? 'ยังไม่ได้บันทึก' : 'ยกเลิกการบันทึก';
+      } else if (!desktop) {
+        this.modalManager.showToast('บันทึกไฟล์ไม่สำเร็จ ลองเลือกตำแหน่งใหม่ด้วยบันทึกเป็น', 'warning');
+      }
     } finally {
       this.saveInProgress = false;
       if (this.activeDoc.id === doc.id) this.statusSaveStateEl.textContent = status;
@@ -791,12 +835,89 @@ export class WriterApp {
     this.paperPageEl?.focus?.();
   }
 
-  public triggerFilePicker(): void {
-    this.fileInputEl.click();
+  public async triggerFilePicker(): Promise<void> {
+    if (!supportsFilePicker('open')) {
+      this.fileInputEl.click();
+      return;
+    }
+    await this.openDocumentFile(async () => {
+      const handle = await pickDocument();
+      return handle ? { file: await handle.getFile(), handle } : undefined;
+    });
+  }
+
+  public async openDocumentFile(
+    load: () => File | { file: File; handle: WritableFileHandle } | undefined
+      | Promise<File | { file: File; handle: WritableFileHandle } | undefined>,
+  ): Promise<void> {
+    if (this.importInProgress || !this.safeImportModalEl.hidden) return;
+    this.importInProgress = true;
+    try {
+      const source = await load();
+      if (!source) return;
+      const entry = source instanceof File ? { file: source } : source;
+      if (!isDocumentFile(entry.file.name)) {
+        this.modalManager.showToast('เปิดได้เฉพาะไฟล์ DOCX, Markdown และ TXT', 'warning');
+        return;
+      }
+      await this.handleFileSelected(entry.file);
+      this.pendingImport = entry;
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        this.modalManager.showToast('เปิดเอกสารไม่สำเร็จ โปรดตรวจรูปแบบไฟล์แล้วลองอีกครั้ง', 'warning');
+      }
+    } finally {
+      this.importInProgress = false;
+    }
+  }
+
+  private async handleFileDrop(event: DragEvent): Promise<void> {
+    if (this.modalManager.hasOpenModal()) return;
+    const files = event.dataTransfer?.files;
+    if (files?.length !== 1) {
+      this.modalManager.showToast('วางไฟล์ทีละหนึ่งไฟล์', 'info');
+      return;
+    }
+    const file = files[0];
+    if (isDocumentFile(file.name)) {
+      await this.openDocumentFile(() => file);
+      return;
+    }
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+      this.modalManager.showToast('ใช้ไฟล์ DOCX, Markdown, TXT หรือรูป PNG, JPEG, WebP', 'warning');
+      return;
+    }
+    if (this.activeDoc.format === 'text') {
+      this.modalManager.showToast('ไฟล์ TXT เก็บได้เฉพาะข้อความ', 'info');
+      return;
+    }
+    const doc = this.activeDoc;
+    const position = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+    const fallbackRange = position ? undefined : document.caretRangeFromPoint?.(event.clientX, event.clientY);
+    const node = position?.offsetNode ?? fallbackRange?.startContainer;
+    const offset = position?.offset ?? fallbackRange?.startOffset ?? 0;
+    try {
+      const src = await readImageDataUrl(file);
+      if (this.activeDoc !== doc || this.modalManager.hasOpenModal()) return;
+      this.paperPageEl.focus();
+      const selection = window.getSelection();
+      if (selection && node && this.paperPageEl.contains(node)) {
+        const range = document.createRange();
+        const maxOffset = node.nodeType === Node.TEXT_NODE ? node.textContent?.length ?? 0 : node.childNodes.length;
+        range.setStart(node, Math.min(offset, maxOffset));
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      } else {
+        selection?.collapse(this.paperPageEl, this.paperPageEl.childNodes.length);
+      }
+      this.insertHtmlAtSelection(sanitizeDocumentHtml(`<img src="${src}" alt="${escapeHtml(file.name)}"><p><br></p>`));
+    } catch {
+      this.modalManager.showToast('แทรกรูปภาพไม่สำเร็จ', 'warning');
+    }
   }
 
   private async handleFileSelected(file: File): Promise<void> {
-    this.pendingImportFile = file;
     const nameEl = this.query('#import-file-name');
     const sizeEl = this.query('#import-file-size');
     const prevEl = this.query('#import-file-preview');
@@ -820,11 +941,13 @@ export class WriterApp {
   }
 
   private async executeSafeImport(): Promise<void> {
-    if (!this.pendingImportFile) return;
-    const chkBackup = this.query<HTMLInputElement>('#chk-import-backup');
-    if (chkBackup?.checked && this.activeDoc.content.trim()) this.vault.backupDocument(this.activeDoc.id);
+    if (!this.pendingImport || this.importInProgress) return;
+    const { file, handle } = this.pendingImport;
+    this.importInProgress = true;
     try {
-      const imported = await this.vault.importFile(this.pendingImportFile);
+      const chkBackup = this.query<HTMLInputElement>('#chk-import-backup');
+      if (chkBackup?.checked && this.activeDoc.content.trim()) this.vault.backupDocument(this.activeDoc.id);
+      const imported = await this.vault.importFile(file, handle);
       this.switchDocument(imported);
       this.importFromHub = false;
       this.closeSafeImport();
@@ -832,11 +955,13 @@ export class WriterApp {
     } catch {
       const preview = this.query('#import-file-preview');
       if (preview) preview.textContent = 'เปิดเอกสารไม่สำเร็จ โปรดตรวจว่าไฟล์เปิดได้ในโปรแกรมเดิม';
+    } finally {
+      this.importInProgress = false;
     }
   }
 
   public closeSafeImport(): void {
-    this.pendingImportFile = null;
+    this.pendingImport = null;
     const returnToHub = this.importFromHub && !this.safeImportModalEl.hidden;
     this.importFromHub = false;
     this.modalManager.hideDialog(this.safeImportModalEl);
@@ -852,7 +977,7 @@ export class WriterApp {
         <div class="medoc-recent-item" data-doc-id="${escapeHtml(doc.id)}">
           <div style="min-width: 0; flex: 1;">
             <div class="medoc-recent-name">${escapeHtml(doc.name)}</div>
-            <div class="medoc-recent-meta">${new Date(doc.lastModified).toLocaleString('th-TH')} · ${doc.format === 'docx' ? 'Word DOCX' : 'Markdown'}</div>
+            <div class="medoc-recent-meta">${new Date(doc.lastModified).toLocaleString('th-TH')} · ${doc.format === 'docx' ? 'Word DOCX' : doc.format === 'text' ? 'TXT' : 'Markdown'}</div>
           </div>
           <button type="button" class="medoc-btn medoc-btn-sm" style="font-size: 11px; padding: 2px 8px;">เปิด</button>
         </div>
@@ -922,7 +1047,7 @@ export class WriterApp {
     const rendered = isHtml
       ? (doc.format === 'docx' ? doc.content : sanitizeDocumentHtml(doc.content))
       : this.markdownToInitialHtml(doc.content);
-    this.paperPageEl.innerHTML = rendered;
+    this.paperPageEl.innerHTML = doc.format === 'text' ? this.plainTextToHtml(doc.content) : rendered;
     this.textareaEl.value = doc.content;
     if (this.paperHeaderEl) this.paperHeaderEl.innerHTML = doc.headerHtml || '';
     if (this.paperFooterEl) this.paperFooterEl.innerHTML = doc.footerHtml || '';
@@ -941,7 +1066,12 @@ export class WriterApp {
 
   private showDocumentStatus(): void {
     const doc = this.activeDoc;
-    this.statusSaveStateEl.textContent = doc.isDirty ? 'มีการแก้ไข' : doc.path ? 'บันทึกแล้ว' : 'ฉบับร่างในแอป';
+    const hasFile = isDesktop() ? doc.path : this.vault.getBrowserFile(doc.id);
+    this.statusSaveStateEl.textContent = doc.isDirty ? 'มีการแก้ไข' : hasFile ? 'บันทึกแล้ว' : 'ฉบับร่างในแอป';
+  }
+
+  private plainTextToHtml(text: string): string {
+    return `<div style="white-space: pre-wrap">${escapeHtml(text.replace(/\r\n?/g, '\n'))}</div>`;
   }
 
   private markdownToInitialHtml(md: string): string {

@@ -4,7 +4,7 @@
  * Works identically in Browser and Node without DOMParser.
  */
 
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import { decodeXmlEntities, escapeHtmlAttr, sanitizeDocumentHtml } from './HtmlSanitizer.js';
 
 export interface XmlNode {
@@ -794,6 +794,7 @@ async function parseCoreTitle(zip: JSZip): Promise<string | undefined> {
  * document title, and optional header/footer HTML.
  */
 export async function parseDocxPackage(data: ArrayBuffer | Uint8Array): Promise<ParsedDocxResult> {
+  const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(data);
   const docXmlFile = zip.file('word/document.xml');
   if (!docXmlFile) {

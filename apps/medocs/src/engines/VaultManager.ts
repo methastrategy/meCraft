@@ -11,6 +11,7 @@ import {
   type DocxExportOptions,
 } from './DocxEngine.js';
 import { sanitizeDocumentHtml } from './HtmlSanitizer.js';
+import { DOCX_MIME, downloadFile, isDocumentFile, type WritableFileHandle } from './BrowserFiles.js';
 
 type ParsedDocxPackageExtended = ParsedDocxResult & {
   headerHtml?: string;
@@ -29,7 +30,7 @@ export interface VaultDocument {
   content: string;
   lastModified: number;
   isDirty: boolean;
-  format?: 'markdown' | 'docx';
+  format?: 'markdown' | 'docx' | 'text';
   headerHtml?: string;
   footerHtml?: string;
   margin?: 'normal' | 'narrow' | 'wide';
@@ -95,9 +96,8 @@ graph TD
 Clean, readable syntax highlighting for modern software stacks:
 
 \`\`\`typescript
-import { PDFDocument } from 'pdf-lib';
-
 export async function generateDocument(markdown: string): Promise<Uint8Array> {
+  const { PDFDocument } = await import('pdf-lib');
   const doc = await PDFDocument.create();
   const page = doc.addPage([595.28, 841.89]);
   // 100% In-Device Memory Execution
@@ -235,6 +235,15 @@ export const THAI_MEETING_MINUTES_MD = `# รายงานการประ�
 `;
 
 export class VaultManager {
+  private readonly browserFiles = new Map<string, WritableFileHandle>();
+
+  public getBrowserFile(id: string): WritableFileHandle | undefined {
+    return this.browserFiles.get(id);
+  }
+
+  public setBrowserFile(id: string, handle: WritableFileHandle): void {
+    if (this.documents.some(doc => doc.id === id)) this.browserFiles.set(id, handle);
+  }
   private documents: VaultDocument[] = [];
   private activeId: string = '';
   private inMemoryRecoveryJournal: Record<string, RecoverySnapshot> = {};
@@ -573,11 +582,9 @@ export class VaultManager {
   }
 
   public createDocument(name: string = 'Untitled.md', content: string = '# Untitled\n\n'): VaultDocument {
-    const lowerName = name.toLowerCase();
-    const cleanName = (lowerName.endsWith('.md') || lowerName.endsWith('.docx'))
-      ? name
-      : `${name}.md`;
-    const format: 'markdown' | 'docx' = cleanName.toLowerCase().endsWith('.docx') ? 'docx' : 'markdown';
+    const cleanName = isDocumentFile(name) ? name : `${name}.md`;
+    const extension = cleanName.split('.').at(-1)?.toLowerCase();
+    const format = extension === 'docx' ? 'docx' : extension === 'txt' ? 'text' : 'markdown';
     const newDoc: VaultDocument = {
       id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       name: cleanName,
@@ -648,11 +655,10 @@ export class VaultManager {
   public renameDocument(id: string, newName: string): void {
     const doc = this.documents.find(d => d.id === id);
     if (doc) {
-      const lowerNew = newName.toLowerCase();
-      if (lowerNew.endsWith('.md') || lowerNew.endsWith('.docx')) {
+      if (isDocumentFile(newName)) {
         doc.name = newName;
       } else {
-        const ext = doc.format === 'docx' ? '.docx' : '.md';
+        const ext = doc.format === 'docx' ? '.docx' : doc.format === 'text' ? '.txt' : '.md';
         doc.name = `${newName}${ext}`;
       }
       doc.lastModified = Date.now();
@@ -665,6 +671,7 @@ export class VaultManager {
     if (idx === -1) return false;
 
     this.clearRecoverySnapshot(id);
+    this.browserFiles.delete(id);
     this.documents.splice(idx, 1);
     if (this.activeId === id) {
       this.activeId = this.documents.length > 0 ? this.documents[0].id : '';
@@ -673,20 +680,21 @@ export class VaultManager {
     return true;
   }
 
-  public async importFile(file: File): Promise<VaultDocument> {
-    const isDocx = file.name.toLowerCase().endsWith('.docx');
+  public async importFile(file: File, handle?: WritableFileHandle): Promise<VaultDocument> {
+    const lowerName = file.name.toLowerCase();
+    const isDocx = lowerName.endsWith('.docx');
     let content: string;
-    let format: 'markdown' | 'docx' = 'markdown';
     let parsedPkg: ParsedDocxPackageExtended | null = null;
 
     if (isDocx) {
       const buffer = await file.arrayBuffer();
       parsedPkg = (await parseDocxPackage(buffer)) as ParsedDocxPackageExtended;
       content = sanitizeDocumentHtml(parsedPkg.html);
-      format = 'docx';
     } else {
       const rawText = await file.text();
-      content = rawText.trimStart().startsWith('<') ? sanitizeDocumentHtml(rawText) : rawText;
+      content = !lowerName.endsWith('.txt') && rawText.trimStart().startsWith('<')
+        ? sanitizeDocumentHtml(rawText)
+        : rawText;
     }
 
     const current = this.getActiveDocument();
@@ -694,7 +702,7 @@ export class VaultManager {
       this.saveRecoverySnapshot(current.id, current.content, 'pre-import');
     }
     const doc = this.createDocument(file.name, content);
-    doc.format = format;
+    if (handle) this.setBrowserFile(doc.id, handle);
     if (parsedPkg) {
       if (parsedPkg.margin) doc.margin = parsedPkg.margin;
       if (parsedPkg.orientation) doc.orientation = parsedPkg.orientation;
@@ -727,17 +735,7 @@ export class VaultManager {
     const bytes = await exportHtmlToDocx(htmlToExport, exportOptions);
 
     if (typeof window !== 'undefined' && window.document) {
-      const blob = new Blob([bytes as any], {
-        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${title}.docx`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadFile(`${title}.docx`, new Blob([new Uint8Array(bytes)], { type: DOCX_MIME }));
     }
 
     return bytes;
@@ -747,11 +745,12 @@ export class VaultManager {
     try {
       const { save } = await import('@tauri-apps/plugin-dialog');
       const { writeFile } = await import('@tauri-apps/plugin-fs');
-      const ext = fileName.toLowerCase().endsWith('.docx') ? 'docx' : 'md';
+      const ext = fileName.match(/\.(docx|md|markdown|txt)$/i)?.[1].toLowerCase() ?? 'md';
+      const label = ext === 'docx' ? 'Word' : ext === 'txt' ? 'Plain text' : 'Markdown';
       const filePath = existingPath ?? await save({
         defaultPath: fileName,
         filters: [
-          { name: ext === 'docx' ? 'Word Document (*.docx)' : 'Markdown Document (*.md)', extensions: [ext] },
+          { name: `${label} (*.${ext})`, extensions: [ext] },
           { name: 'All Files (*.*)', extensions: ['*'] },
         ],
       });
@@ -768,14 +767,7 @@ export class VaultManager {
 
   public exportMarkdownFile(doc: VaultDocument): void {
     if (typeof window === 'undefined' || !window.document) return;
-    const blob = new Blob([doc.content], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = doc.name.endsWith('.md') ? doc.name : `${doc.name.replace(/\.[^.]+$/, '')}.md`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const name = /\.(md|markdown)$/i.test(doc.name) ? doc.name : `${doc.name.replace(/\.[^.]+$/, '')}.md`;
+    downloadFile(name, new Blob([doc.content], { type: 'text/markdown;charset=utf-8' }));
   }
 }

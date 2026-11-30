@@ -4,7 +4,6 @@
  * Pure-TS HTML AST + Recursive Inline Run Walker + Native Lists, Tables, Images, Headers/Footers & Core Metadata
  */
 
-import JSZip from 'jszip';
 import { decodeXmlEntities } from './HtmlSanitizer.js';
 import { stripWordBreaks } from './ThaiWordBreaker.js';
 
@@ -956,6 +955,7 @@ export async function exportHtmlToDocx(
   htmlContent: string,
   options: DocxExportOptions = {}
 ): Promise<Uint8Array> {
+  const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
   const word = zip.folder('word')!;
 

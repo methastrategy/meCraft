@@ -22,7 +22,9 @@ flowchart TD
 - **ศูนย์กลางพัฒนา (`methastrategy/meCraft`):** เก็บซอร์ส `mecraft-launcher`, สตูดิโอทั้งชุดใน `apps/*`, แพ็กเกจแกนกลาง `packages/*`, และชุดทดสอบรวม
 - **รีโพแยกรายแอปแบบอัตโนมัติ (Mirror Sync via `scripts/sync-app-repos.mjs`):** ซิงก์ `apps/<app>` ด้วย `git subtree split` ไปยังรีโพสาธารณะของแต่ละโปรแกรม ได้แก่ `methastrategy/meDocs` (`meDocs` เปลี่ยนชื่อจาก `medoc` พร้อมคง alias เดิม), `meIde`, `mePdf`, `mePhoto`, `meDrop`, `meSheet`, `meDeck`, `meVector`, `me3D`, `meAudio`, `meFilm`, `meLight`, `meMotion` และ `meDesign` (หลังจากย้าย repo skill ไปเป็น `methastrategy/medesign-skill` แล้ว) ส่วน Launcher และ Monorepo ใช้รีโพ `methastrategy/meCraft` (โฟลเดอร์ `meCraft/`) โดยตรงเพียงอันเดียว
 - **ข้อยกเว้นแอปที่ฟอร์กต่างเทคโนโลยี:** สตูดิโอที่ฟอร์กด้วยเทคโนโลยีอื่น (เช่นแผน WordCraft สำหรับ `meDocs` หรือ OpenScreen สำหรับ `meCap`) สามารถพัฒนา/build แยกเป็นแพ็กเกจของตัวเองภายใต้สัญญาการติดตั้งของ Launcher
-- **เว็บไซต์:** Deploy ตรงขึ้น Vercel จาก monorepo (`methastrategy/meCraft`) ไปยัง `mecrafts.vercel.app` โดยอัตโนมัติผ่าน `vercel.json` (buildCommand: `node scripts/build-web.js`, outputDirectory: `dist`)
+- **เว็บไซต์:** ใช้กลยุทธ์ **Dual-Target Vercel Deployment จาก Monorepo เดียว (Method A)**:
+  - **Hub & Suite Portal (`mecrafts.vercel.app`):** Deploy ตรงจาก `methastrategy/meCraft` ผ่าน `vercel.json` (`buildCommand: node scripts/build-web.js`, `outputDirectory: dist`) รวมพอร์ทัลกลางและ subpath สตูดิโอ (`/medocs/`, `/mepdf/`, `/mephoto/` ฯลฯ)
+  - **meDocs Standalone Web:** ตั้ง Root Directory ของโปรเจกต์ Vercel แยกเป็น `apps/medocs` และเปิด **Include source files outside of the Root Directory** เพื่อใช้ npm workspaces และแพ็กเกจร่วมใน `methastrategy/meCraft` ใช้ค่า build จาก `apps/medocs/vercel.json` และให้ Vercel ตรวจ dependency ของ monorepo เพื่อข้าม build ที่ไม่เกี่ยวข้อง ในเครื่องใช้ `npm run build:medocs` จากราก repo
 
 ## ผังเว็บไซต์และสิ่งที่แสดง
 
@@ -105,6 +107,9 @@ flowchart LR
   - **Windows Installer & Signed Auto-Updater:** ออกรุ่น `meCraft_1.0.13_x64-setup.exe` (91.7 MB, 96,104,095 bytes, SHA-256 `ba19fda74f8c978abd6a04b868aac4a0b1cc79622a109d191fbc668e1fe52a32`) บน GitHub Release `1.0.13` พร้อมอัปเดต `catalog/registry.json`, `public/catalog/v2.json`, `public/downloads/index.html` และลงลายเซ็น Minisign ใหม่ให้ `public/updates/launcher/stable.json` + `.sig`
   - **HMAC-SHA256 Entitlements Integrity:** เสริมการคำนวณและตรวจยืนยัน RFC 2104 HMAC-SHA256 ด้วยคีย์ผูกเครื่อง (`derive_machine_key()`) ใน `account_storage.rs` ทุกครั้งที่บันทึกและโหลด `account_entitlements` จาก SQLite หากแถวถูกดัดแปลงจะตั้ง `is_offline_valid = false` และไม่ถอดรหัส tokens พร้อม unit tests ทดสอบการปฏิเสธ tamper
   - **iOS Add to Home Screen (PWA) & Web Meta:** เปลี่ยน `apple-touch-icon.png` (180×180), `icon-192.png`, `icon-512.png` เป็นโลโก้ meCraft Gold M บนพื้นทึบ `#090a0f`, เพิ่ม `viewport-fit=cover`, `env(safe-area-inset-*)`, `100dvh`, ปรับ `theme-color` เป็น `#090a0f`, ปรับ `og:image` เป็น URL เต็ม (`og-social-preview.jpg` 97 KB) และปรับปุ่ม Update Modal / ข้อมูลผลิตภัณฑ์ให้ตรงกับ Catalog v2 (20 ผลิตภัณฑ์: 1 Launcher + 19 Studios)
+- **อัปเดตสถาปัตยกรรม meDocs สู่ Production WYSIWYG DOCX & Standalone Web (`medocs.vercel.app` Method A, 30 พ.ย. 2026):**
+  - **เสร็จสมบูรณ์แล้วภายใน Monorepo (Phases 1–4 — commit `3ee231d`, `c4c47ce`, 123/123 meDocs tests, 537/537 monorepo tests):** พัฒนาเอนจิน OpenXML (`.docx`) ด้วย Pure-TS XML Tree Parser/Builder (`DocxXmlParser.ts`, `DocxXmlBuilder.ts`) รองรับตาราง, รูปภาพฝังใน `word/media/*`, รายการจาก `word/numbering.xml`, หัว/ท้ายกระดาษ, `HtmlSanitizer.ts` กัน XSS ครบทุกจุดนำเข้า, `ThaiWordBreaker.ts` (`Intl.Segmenter`), และหน้าตา **Precision Paper Studio** (`medocs-design-system.css`, SVG `Icons.ts`, `FloatingContextBar`, `FindReplaceBar`, `ModalManager`, ไม้บรรทัด Word-style).
+  - **meDocs Web + Desktop:** รองรับเปิดและบันทึกไฟล์ในเบราว์เซอร์ที่มี File System Access API พร้อมดาวน์โหลดสำรอง และนำเข้าเอกสารหรือรูปด้วยการลากวาง ตัว build standalone มี PWA และใช้ asset จาก `apps/medocs/web-public/` โปรเจกต์ Vercel ใช้ `apps/medocs/vercel.json` และเปลี่ยนลิงก์ในแค็ตตาล็อกหลังตรวจโดเมนจริง งานแบ่งหน้ากระดาษ A4 และฝังฟอนต์ไทยใน Direct PDF อยู่ใน Phase 7
 
 ## ลำดับแก้รุ่นทดสอบ
 
@@ -129,7 +134,9 @@ flowchart LR
 - **mePDF** อนุญาตให้เปลี่ยนโปรแกรมทั้งตัว ถ้า PdfCraft หรือตัวเลือกอื่นผ่านงานจริงดีกว่า ทดสอบเปิดเอกสารเก่า รวมและแยกหน้า เข้ารหัส OCR ไทย การแก้ภาพสแกนจาก mePhoto และการทำงานออฟไลน์ ข้อมูลและไฟล์ผู้ใช้ต้องอยู่ครบหลังย้าย เก็บรุ่นเดิมให้ย้อนกลับได้จนตรวจรุ่นใหม่ผ่าน แล้วจึงถอดตัวเก่าจากคลังและซอร์สที่ใช้งาน
 - **ทุกแอป** ใช้เกณฑ์เดียวกันในการตัดสิน เก็บเดิม ใช้เฉพาะเอนจิน ฟอร์กทั้งตัว หรือเชื่อมแอปแยก ทะเบียนด้านล่างกำหนดงานประเมินรายตัว การอนุมัติใช้จริงเกิดจากผลทดสอบ ความเข้ากันได้ของไฟล์ เงื่อนไขไลเซนส์ และภาระดูแล
 
-### meDoc — แผนยกระดับเป็นโปรแกรมเอกสาร (ตรวจ 28 พ.ย. 2026)
+### meDoc — แผนยกระดับเป็นโปรแกรมเอกสาร (ตรวจ 28 พ.ย. 2026 · อัปเดตสถานะ 30 พ.ย. 2026)
+
+> **สถานะล่าสุด (30 พ.ย. 2026):** `apps/medocs` ได้พัฒนาข้ามฐาน `<textarea>` เดิมในบ้านเสร็จสมบูรณ์แล้วผ่าน Phase 1–4 (`WriterApp` แยกโมดูล + `DocxXmlParser`/`DocxXmlBuilder` แบบ XML Tree + `HtmlSanitizer` + `ThaiWordBreaker` + `Precision Paper Studio` UI, ผ่านเทสต์ `123/123` ข้อ) จึง **ไม่จำเป็นต้องฟอร์ก WordCraft alpha สำหรับรุ่นแรก** และปรับทิศทางต่อไปเป็น **Dual Desktop (Windows Tauri) + Standalone Web (`medocs.vercel.app` ด้วยวิธี Method A จาก Monorepo เดิม)** ผ่าน Phase 5–7 (Web File System Access `Ctrl+S`, Standalone Offline PWA, Vercel config, Multi-Page A4 แยกแผ่น, และ Embedded Thai PDF). ตารางและบันทึกด้านล่างคงไว้เป็นประวัติผลเปรียบเทียบฐานเดิมเมื่อ 28 พ.ย. 2026.
 
 **เป้าหมาย:** ผู้ใช้เปิด สร้าง แก้ไข บันทึก และส่งเอกสาร `.docx` และ PDF ภาษาไทยได้จากหน้ากระดาษแบบเห็นผลทันที; `.md` เดิมยังเปิดและส่งออกได้ งานทั่วไปต้องทำได้โดยไม่ต้องเห็น Markdown syntax. Microsoft Word ใช้เป็นเกณฑ์ความคุ้นเคยของงาน ไม่คัดลอกชื่อ โลโก้ ไอคอน หรือหน้าตาเฉพาะของ Microsoft.
 
@@ -370,7 +377,7 @@ flowchart TD
 
 | โปรแกรม | ที่พบ | แนวทางแรก | ต้นทางที่ควรเทียบ | ตัวอย่างงานที่ต้องผ่าน |
 |---|---|---|---|---|
-| `meDocs` (`apps/medocs`, เดิม `medoc`) | ซอร์ส | ทดลองฟอร์กเทียบกับใช้เอนจิน (คง alias `medoc` ใน v1/storage/routes) | [WordCraft](https://github.com/storytold/wordcraft#license-and-credits) · [LibreOffice](https://github.com/LibreOffice/core) | บันทึกข้อความไทย, DOCX เปิดซ้ำ, PDF ไทยเลือกข้อความได้ |
+| `meDocs` (`apps/medocs`, เดิม `medoc`) | ซอร์ส | เอนจิน WYSIWYG + Pure-TS OpenXML ในบ้าน (Desktop + Standalone Web `medocs.vercel.app` Method A); คง alias `medoc` ใน v1/storage/routes | [WordCraft](https://github.com/storytold/wordcraft#license-and-credits) · [LibreOffice](https://github.com/LibreOffice/core) | บันทึกข้อความไทย, DOCX เปิดซ้ำ, PDF ไทยเลือกข้อความได้ |
 | mePDF | ซอร์ส | เก็บของเดิมและเทียบเอนจิน | [PdfCraft](https://github.com/storytold/pdfcraft#license-and-credits) · [qpdf](https://github.com/qpdf/qpdf) | รวม/แยก/เข้ารหัส, OCR ไทย, เปิด PDF ที่แก้แล้วได้ |
 | meSheet | ซอร์ส | ทดลองฟอร์ก | [GridCraft](https://github.com/storytold/gridcraft#license-and-credits) · [ONLYOFFICE](https://github.com/ONLYOFFICE/DesktopEditors) | สูตรและ XLSX เปิดซ้ำ, วันเดือนปีไทย, BAHTTEXT |
 | meDeck | ซอร์ส | ทดลองฟอร์ก | [DeckCraft](https://github.com/storytold/deckcraft#license-and-credits) · [LibreOffice](https://github.com/LibreOffice/core) | PPTX เปิดซ้ำ, ฟอนต์ไทย, ภาพและ PDF |

@@ -48,8 +48,8 @@ export function renderTopbarAndRibbonHtml(state: RibbonToolbarState): string {
         <details class="medoc-file-menu">
           <summary class="medoc-btn">${icon('folder', 16)}<span>ไฟล์</span>${icon('chevron-down', 14)}</summary>
           <div class="medoc-file-actions">
-            <button type="button" class="medoc-btn" id="btn-menu-open">${icon('open', 16)}<span>เปิดไฟล์</span></button>
-            <button type="button" class="medoc-btn" id="btn-menu-save-as">${icon('save-as', 16)}<span>บันทึกเป็น…</span></button>
+            <button type="button" class="medoc-btn" id="btn-menu-open" aria-keyshortcuts="Control+O Meta+O" title="เปิดไฟล์ (Ctrl+O)">${icon('open', 16)}<span>เปิดไฟล์</span></button>
+            <button type="button" class="medoc-btn" id="btn-menu-save-as" aria-keyshortcuts="Control+Shift+S Meta+Shift+S" title="บันทึกเป็น (Ctrl+Shift+S)">${icon('save-as', 16)}<span>บันทึกเป็น…</span></button>
             <button type="button" class="medoc-btn" id="btn-top-export-docx">${icon('docx', 16)}<span>ส่งออก Word</span></button>
           </div>
         </details>
