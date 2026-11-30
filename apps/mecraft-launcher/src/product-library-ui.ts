@@ -167,7 +167,7 @@ export function renderCatalogProductCard(
   const platforms = Array.from(new Set(product.channels.map(c => c.platform)));
   const winChannel = product.channels.find(c => c.platform === 'windows');
   const installed = opts.localStatus?.installed === true;
-  const isCoreApp = product.id === 'medocs' || product.id === 'medoc' || product.id === 'mecraft';
+  const isCoreApp = product.id === 'medocs' || product.id === 'medoc' || product.id === 'meide' || product.id === 'mecraft';
   const isReady = product.status === 'active';
   const shouldBlur = !isReady;
   const imgSrc = product.image || '/branding/mecraft-suite-wide.webp';

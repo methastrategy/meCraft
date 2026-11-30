@@ -1429,6 +1429,142 @@ export const SHOWCASE_APPS: ShowcaseApp[] = [
   },
 ];
 
+// ─── Curated 3-Program Flagship Spotlight Stream ──────────────────────────
+export const SPOTLIGHT_SHOWCASE_ITEMS: ShowcaseApp[] = [
+  {
+    id: 'medocs',
+    guardian: {
+      th: 'พระสุนทรีวาณี (Sunthari Vani)',
+      en: 'Sunthari Vani - Goddess of Eloquence & Crystal Lotus',
+    },
+    name: 'meDocs',
+    category: 'document',
+    categoryLabel: { en: 'Document Studio', th: 'สตูดิโอเอกสาร' },
+    tagline: {
+      en: 'Production WYSIWYG DOCX, Markdown & KaTeX Writing Studio',
+      th: 'สตูดิโอเอกสาร WYSIWYG DOCX, Markdown, สมการ KaTeX และมาตรฐานสารบรรณไทย',
+    },
+    description: {
+      en: 'Precision Paper workspace with native DOCX XML round-trip, 1-click Thai Sarabun 16pt layout, Word-style millimeter ruler, live KaTeX equations, Mermaid diagrams, and instant local PDF export.',
+      th: 'พื้นที่พิมพ์งานบนหน้ากระดาษจริง รองรับไฟล์ DOCX เต็มรูปแบบ จัดหน้าสารบรรณไทยฟอนต์สารบรรณ ๑๖ พอยต์ในคลิกเดียว สมการ KaTeX ผัง Mermaid และส่งออก PDF ในเครื่อง 100%',
+    },
+    status: 'active',
+    version: 'v1.0.4',
+    exeName: 'medoc.exe',
+    exeSize: '99.2 MB',
+    downloadUrl: '/medocs/',
+    suiteDownloadUrl: SUITE_DOWNLOAD_URL,
+    industryCounterpart: { en: 'Microsoft Word & Typora Alternative', th: 'ทางเลือกแทน Microsoft Word และ Typora' },
+    accentColor: '#14b8a6',
+    glowColor: 'rgba(20, 184, 166, 0.28)',
+    icon: 'doc',
+    keywords: ['medocs', 'medoc', 'docx', 'markdown', 'word', 'katex', 'mermaid', 'pdf', 'sarabun'],
+    enginePill: { en: 'Precision Paper Engine · DOCX + KaTeX + PDF', th: 'เอนจินเอกสารในเครื่อง 100% · DOCX + KaTeX + PDF' },
+    supportedFormats: ['DOCX', 'MD', 'PDF', 'TXT'],
+    specs: {
+      en: [
+        'Native WYSIWYG DOCX XML Engine & Word-Style Ruler',
+        '1-Click Thai Official Typesetting (Sarabun 16pt)',
+        'Live KaTeX Math Equations & Mermaid Vector Diagrams',
+        'Zero-Cloud Client-Side PDF & DOCX Publishing',
+      ],
+      th: [
+        'เอนจินแก้ไขและส่งออกไฟล์ DOCX จริงพร้อมไม้บรรทัดหน้ากระดาษ',
+        'จัดรูปแบบเอกสารราชการไทย สารบรรณ ๑๖ พอยต์ ในคลิกเดียว',
+        'เรนเดอร์สมการคณิตศาสตร์ KaTeX และไดอะแกรม Mermaid สด',
+        'ประมวลผลและสร้างไฟล์ PDF ใน RAM เครื่อง 100% ไม่ขึ้นคลาวด์',
+      ],
+    },
+  },
+  {
+    id: 'meide',
+    guardian: {
+      th: 'พระวิศวกรรม (Vishvakarman)',
+      en: 'Vishvakarman - Sovereign Systems Architect',
+    },
+    name: 'meIDE',
+    category: 'utility',
+    categoryLabel: { en: 'AI Code Workbench', th: 'พื้นที่พัฒนาโค้ด AI' },
+    tagline: {
+      en: 'Private-First AI Code Editor, Split Preview & Terminal Workbench',
+      th: 'AI IDE เขียนโค้ด เทอร์มินัล และผู้ช่วยอัจฉริยะประมวลผลในเครื่อง 100%',
+    },
+    description: {
+      en: 'High-density OLED code workstation featuring multi-tab file explorer, TypeScript & Rust workspace editing, live Markdown/KaTeX split preview, integrated CLI terminal, and zero-egress local AI Copilot.',
+      th: 'พื้นที่พัฒนาซอฟต์แวร์โทนมืดระดับวิศวกรรม มาพร้อมตัวจัดการไฟล์หลายแท็บ พรีวิว Markdown สด เทอร์มินัลในตัว และ AI Copilot วิเคราะห์โค้ดโดยไม่ส่งซอร์สโค้ดออกนอกเครื่อง',
+    },
+    status: 'active',
+    version: 'v1.0.4',
+    exeName: 'meide.exe',
+    exeSize: '10.7 MB',
+    downloadUrl: '/meide/',
+    suiteDownloadUrl: SUITE_DOWNLOAD_URL,
+    industryCounterpart: { en: 'Private-First Local AI Code Workbench', th: 'เวิร์กเบนช์เขียนโค้ด AI ส่วนตัวระดับองค์กร' },
+    accentColor: '#38bdf8',
+    glowColor: 'rgba(56, 189, 248, 0.28)',
+    icon: 'ide',
+    keywords: ['meide', 'ide', 'code', 'editor', 'terminal', 'ai', 'copilot', 'typescript', 'rust'],
+    enginePill: { en: 'OLED Code Workbench · Local RAM Copilot', th: 'เวิร์กเบนช์เขียนโค้ด · AI ใน RAM ไร้คลาวด์' },
+    supportedFormats: ['TS', 'JS', 'RS', 'PY', 'MD', 'JSON', 'CSS'],
+    specs: {
+      en: [
+        'Multi-Tab File Explorer & Local Folder Workspace',
+        'Integrated CLI Terminal & Zero-Latency Split Preview',
+        'In-Device AI Code Audit, Explanation & Refactoring',
+        '100% Local Memory Execution with Zero Telemetry',
+      ],
+      th: [
+        'เปิดโฟลเดอร์โปรเจกต์และสลับไฟล์หลายแท็บความเร็วสูง',
+        'เทอร์มินัลคำสั่งในตัวพร้อมจอพรีวิวเอกสารสองฝั่งสด',
+        'ผู้ช่วย AI ตรวจสอบความปลอดภัยและอธิบายโค้ดในเครื่อง',
+        'ทำงานในหน่วยความจำเครื่อง 100% ไร้การส่งซอร์สโค้ดขึ้นคลาวด์',
+      ],
+    },
+  },
+  {
+    id: 'coming-soon',
+    guardian: {
+      th: 'คณะทวยเทพผู้พิทักษ์ (Creative Guardians)',
+      en: 'Creative Suite R&D Lab',
+    },
+    name: 'Coming Soon',
+    category: 'vector',
+    categoryLabel: { en: 'In Development', th: 'กำลังพัฒนา' },
+    tagline: {
+      en: 'Next-Wave Native Rust & WebGPU Creative Studios in Active R&D',
+      th: 'ชุดโปรแกรมสร้างสรรค์เฉพาะทางรุ่นถัดไป อยู่ระหว่างการพัฒนาและทดสอบระบบ',
+    },
+    description: {
+      en: 'Dedicated offline workstations for PDF engineering (mePDF), 16-bit RAW photo grading (mePhoto), precision Bézier & CAD drafting (meVector / meCAD), and 3D/Audio DSP are currently in active engineering.',
+      th: 'ทีมวิศวกรรมกำลังพัฒนาสตูดิโอเฉพาะทางสำหรับจัดการ PDF, แต่งภาพ RAW 16-Bit, เขียนแบบเวกเตอร์/CAD, โมชันกราฟิก และระบบเสียง 32-Bit เพื่อส่งมอบประสบการณ์ออฟไลน์เต็มรูปแบบเร็วๆ นี้',
+    },
+    status: 'in-dev',
+    version: 'Roadmap Preview',
+    suiteDownloadUrl: SUITE_DOWNLOAD_URL,
+    industryCounterpart: { en: 'Upcoming Offline Creative & Engineering Suite', th: 'กำลังพัฒนาภายใต้สถาปัตยกรรม Private-First' },
+    accentColor: '#f59e0b',
+    glowColor: 'rgba(245, 158, 11, 0.24)',
+    icon: 'coming-soon',
+    keywords: ['coming-soon', 'roadmap', 'indev', 'mepdf', 'mephoto', 'mevector', 'mecad', 'me3d'],
+    enginePill: { en: 'Tauri v2 Rust + WebGPU Pipeline · In Active Development', th: 'สถาปัตยกรรม Tauri v2 + WebGPU · อยู่ระหว่างพัฒนา' },
+    supportedFormats: ['PDF', 'RAW', 'SVG', 'DXF', 'GLTF', 'WAV'],
+    specs: {
+      en: [
+        'mePDF & mePhoto: Document Cockpit & 16-Bit RAW Lab',
+        'meVector & meCAD: Sub-Millimeter Bézier & 2D DXF',
+        'me3D, meFilm & meAudio: WebGPU Spatial & 32-Bit DSP',
+        'Preview Blurred During Active Internal QA & Hardening',
+      ],
+      th: [
+        'mePDF และ mePhoto: วิศวกรรมเอกสารและห้องมืดแต่งภาพ RAW',
+        'meVector และ meCAD: วาดเวกเตอร์และเขียนแบบวิศวกรรมแม่นยำสูง',
+        'me3D, meFilm และ meAudio: เรนเดอร์ 3 มิติและประมวลผลเสียง 32-Bit',
+        'เบลอภาพหน้าต่างตัวอย่างระหว่างอยู่ในช่วงพัฒนาและทดสอบคุณภาพ',
+      ],
+    },
+  },
+];
+
 // ─── App Icons & 3D Thai Mythology Emblems ────────────────────────────────
 const APP_ICON_MAP: Record<string, string> = {
   mepdf: 'mepdf',
@@ -1449,9 +1585,12 @@ const APP_ICON_MAP: Record<string, string> = {
   design: 'medesign',
   meaudio: 'meaudio',
   audio: 'meaudio',
-  medocs: 'medocs',
-  medoc: 'medocs',
-  doc: 'medocs',
+  medocs: 'medoc',
+  medoc: 'medoc',
+  doc: 'medoc',
+  meide: 'in-device-engine',
+  ide: 'in-device-engine',
+  'coming-soon': 'mecraft-suite',
   me3d: 'me3d',
   '3d': 'me3d',
   medeck: 'medeck',
@@ -1486,6 +1625,8 @@ function getAppIcon(iconOrId: string, color: string = '#d4af37'): string {
     design: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>`,
     audio: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.6"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
     doc: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>`,
+    ide: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.6"><rect x="2" y="3" width="20" height="18" rx="2.5"/><polyline points="8 10 11 13 8 16"/><line x1="13" y1="16" x2="17" y2="16"/><line x1="2" y1="7" x2="22" y2="7"/></svg>`,
+    'coming-soon': `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.6"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/><circle cx="12" cy="12" r="3.5"/></svg>`,
     '3d': `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.6"><path d="M12 2l9 4.9V17L12 22l-9-5.1V6.9L12 2z"/><line x1="12" y1="22" x2="12" y2="12"/><polyline points="21 6.9 12 12 3 6.9"/></svg>`,
     drop: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" stroke-dasharray="2 2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>`,
     deck: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.6"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><polygon points="10 7 15 10 10 13 10 7" fill="${color}" fill-opacity="0.3"/></svg>`,
@@ -1746,7 +1887,7 @@ class MeCraftsPortal {
   public desktopRelayCopied: boolean = false;
   private isPreviewModalOpen = false;
   private previewAppId: string | null = null;
-  private activeStudioId: string = 'mepdf';
+  private activeStudioId: string = 'medocs';
   private isFullscreenMockupOpen = false;
   private isUserProfileModalOpen = false;
   public profileActiveTab: 'profile' | 'security' | 'preferences' | 'storage' | 'entitlements' = 'profile';
@@ -4895,92 +5036,39 @@ console.log(initializeStudio(pdfStudio));`,
 
   private renderDesktopPreviewInline(app: ShowcaseApp): string {
     const isIndev = app.status === 'in-dev';
-    const docExt = app.id === 'mepdf' ? 'pdf' : (app.id === 'mephoto' ? 'dng' : (app.id === 'medrop' ? 'pdf' : (app.id === 'medoc' ? 'md' : (app.id === 'mevector' ? 'svg' : (app.id === 'mefilm' ? 'proj' : (app.id === 'melight' ? 'raw' : (app.id === 'memotion' ? 'motion' : (app.id === 'medesign' ? 'design' : (app.id === 'meaudio' ? 'wav' : '3d')))))))));
-    const sampleDocName = app.id === 'medrop'
-      ? 'Annual_Report_2026.pdf [Ctrl + Drag]'
-      : (app.id === 'medoc'
-        ? 'Quantum_Research_Notes.md'
-        : (isIndev
-          ? `Architecture_Draft.${docExt}`
-          : `Creative_Project_Master.${docExt}`));
+    const isTh = this.lang === 'th';
+    const previewSlug =
+      app.id === 'medocs' || app.id === 'medoc'
+        ? 'preview-medocs'
+        : app.id === 'meide'
+          ? 'preview-meide'
+          : 'preview-coming-soon';
 
     return `
-    <div class="desktop-preview-window ${isIndev ? 'window-is-wireframe' : 'window-is-production'}" id="desktop-preview-window-${app.id}">
-      <!-- Native Windows Title Bar -->
-      <div class="desktop-window-titlebar">
-        <div class="window-titlebar-left">
-          <div class="window-app-icon">${getAppIcon(app.id, app.accentColor)}</div>
-          <span class="window-title-text" id="preview-window-title-${app.id}">${app.name} — [${sampleDocName}] - ${isIndev ? 'Architecture Schematic (WIP)' : 'Windows Native Desktop'}</span>
-          <span class="window-native-pill ${isIndev ? 'pill-indev-wireframe' : ''}">
-            ${isIndev ? 'Concept Wireframe (WIP)' : '100% Native Desktop App'}
-          </span>
-        </div>
-        <div class="window-titlebar-controls" aria-hidden="true">
-          <button class="win-ctrl-btn" type="button" tabindex="-1" title="Minimize">─</button>
-          <button class="win-ctrl-btn" type="button" tabindex="-1" title="Maximize">□</button>
-          <button class="win-ctrl-btn win-close" type="button" tabindex="-1" title="Close">✕</button>
-        </div>
-      </div>
-
-      <!-- Realistic Desktop Application Body -->
-      <div class="desktop-window-body ${isIndev ? 'body-is-wireframe' : ''}" id="preview-window-body-${app.id}">
-        ${this.renderAppDesktopMockup(app)}
-        
-        ${isIndev ? `
-          <!-- Blueprint / Wireframe Blur & Schematic Overlay for In-Development Studios -->
-          <div class="blueprint-overlay" aria-label="Conceptual wireframe overlay">
-            <div class="blueprint-cad-grid" aria-hidden="true">
-              <span class="cad-crosshair ch-tl">+</span>
-              <span class="cad-crosshair ch-tr">+</span>
-              <span class="cad-crosshair ch-bl">+</span>
-              <span class="cad-crosshair ch-br">+</span>
-              <div class="cad-spec-label">ARCHITECTURE SCHEMATIC · TAURI v2 RUST CORE · IN DEVELOPMENT</div>
-              <div class="cad-res-label">1920 × 1080 [BLUEPRINT CONCEPT]</div>
-            </div>
-
-            <div class="blueprint-stamp-box">
-              <div class="blueprint-stamp-icon" aria-hidden="true">📐</div>
-              <div class="blueprint-stamp-info">
-                <div class="blueprint-stamp-header">
-                  <span class="blueprint-pulse-dot"></span>
-                  <span class="blueprint-stamp-badge">
-                    Architecture Blueprint &amp; Wireframe
-                  </span>
-                </div>
-                <h4 class="blueprint-stamp-title">
-                  ${app.name} is in Active Development
-                </h4>
-                <p class="blueprint-stamp-desc">
-                  This view depicts an early conceptual schematic and UI wireframe. The native desktop engine is actively being engineered.
-                </p>
-                <div class="blueprint-stamp-tags">
-                  <span class="bp-tag">✦ Planned v0.1.0 Alpha</span>
-                  <span class="bp-tag">✦ 100% In-Device RAM</span>
-                  <span class="bp-tag">✦ MIT Open Source</span>
-                </div>
-              </div>
-            </div>
+    <figure class="desktop-preview-image-frame ${isIndev ? 'is-indev' : 'is-production'}" id="desktop-preview-window-${app.id}" aria-label="${escapeHtml(app.name)} screenshot">
+      <picture class="spotlight-preview-picture">
+        <source srcset="/branding/${previewSlug}.webp" type="image/webp" />
+        <img
+          src="/branding/${previewSlug}.png"
+          alt="${escapeHtml(app.name)} ${isIndev ? 'development preview' : 'workspace screenshot'}"
+          class="spotlight-preview-img ${isIndev ? 'is-blurred' : ''}"
+          draggable="false"
+          loading="lazy"
+        />
+      </picture>
+      ${isIndev ? `
+        <div class="coming-soon-image-overlay" aria-hidden="true">
+          <div class="coming-soon-overlay-card">
+            <span class="coming-soon-overlay-pill">
+              <span class="coming-soon-overlay-dot"></span>
+              <span>${isTh ? 'COMING SOON · อยู่ระหว่างการพัฒนา' : 'COMING SOON · IN DEVELOPMENT'}</span>
+            </span>
+            <p class="coming-soon-overlay-title">${isTh ? 'ชุดสตูดิโอสร้างสรรค์รุ่นถัดไป' : 'Next-Wave Creative Studios'}</p>
+            <p class="coming-soon-overlay-sub">${isTh ? 'กำลังพัฒนาและทดสอบภายในก่อนเปิดใช้งานจริง' : 'Preview blurred during active engineering and QA'}</p>
           </div>
-        ` : ''}
-      </div>
-
-      <!-- Windows Native Status Bar -->
-      <div class="desktop-preview-statusbar">
-        <div class="statusbar-left">
-          <span class="statusbar-dot ${isIndev ? 'dot-amber' : ''}"></span>
-          <span>${isIndev
-            ? 'Status: Architecture Phase · Target Milestone v0.1.0 Alpha'
-            : 'Ready · Hardware Acceleration (DirectX 12 / Vulkan) · 0 KB network'}</span>
         </div>
-        <div class="statusbar-right">
-          <span>${isIndev ? 'Roadmap: In Development' : 'Memory: 24.8 MB'}</span>
-          <span class="statusbar-divider">|</span>
-          <span>${isIndev ? 'Rust / Tauri v2' : 'UTF-8'}</span>
-          <span class="statusbar-divider">|</span>
-          <span>100% In-Device RAM</span>
-        </div>
-      </div>
-    </div>`;
+      ` : ''}
+    </figure>`;
   }
 
   private renderAppDesktopMockup(app: ShowcaseApp): string {
@@ -5255,76 +5343,6 @@ console.log(initializeStudio(pdfStudio));`,
           <div style="position: absolute; bottom: 20px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(59, 130, 246, 0.4); padding: 8px 20px; border-radius: 20px; font-size: 12px; color: #cbd5e1; display: flex; align-items: center; gap: 8px; backdrop-filter: blur(8px); box-shadow: 0 8px 24px rgba(0,0,0,0.5);">
             <span style="color: #60a5fa; font-size: 14px;">⚡</span>
             <span><b>Drop on slice</b> to convert &amp; save in-place beside original file</span>
-          </div>
-        </div>
-      `;
-    }
-
-    if (app.id === 'medocs' || app.id === 'medoc') {
-      return `
-        <!-- meDocs Studio Pro (Dark Teal Writer Cockpit) -->
-        <div class="mockup-menubar" style="border-bottom: 1px solid rgba(20, 184, 166, 0.2);">
-          <span class="mockup-menu-item" style="color: #14b8a6;"><b>meDocs Studio</b></span>
-          <span class="mockup-menu-item">File</span>
-          <span class="mockup-menu-item">Edit</span>
-          <span class="mockup-menu-item">Format</span>
-          <span class="mockup-menu-item">View</span>
-          <span class="mockup-menu-item">KaTeX Math</span>
-          <span class="mockup-menu-item">Mermaid</span>
-          <span class="mockup-menu-item">Help</span>
-        </div>
-        <div class="mockup-ribbon" style="background: rgba(14, 22, 28, 0.95); border-bottom: 1px solid rgba(20, 184, 166, 0.2);">
-          <div class="mockup-ribbon-left">
-            <span class="mockup-tool-chip active" style="background: #0d9488; color: #fff;">📄 Outline</span>
-            <span class="mockup-tool-chip" style="border-color: #0d9488; color: #5eead4;">🗂️ Local Vault</span>
-            <span class="mockup-tool-chip" style="border-color: rgba(20,184,166,0.3); color: #94a3b8;">⊞ Zen Mode</span>
-          </div>
-          <div class="mockup-ribbon-center">
-            <span style="font-weight: 600; color: #f1f5f9;">Quantum_Mechanics_Paper.md</span>
-            <span class="mockup-tool-chip" style="margin-left: 12px; border-color: rgba(20,184,166,0.3); color: #5eead4;">1,420 words</span>
-          </div>
-          <div class="mockup-ribbon-right">
-            <span class="mockup-tool-chip" style="background: #0d9488; color: #fff;">⬇ Export Clean PDF</span>
-          </div>
-        </div>
-        <div class="mockup-cockpit-layout" style="grid-template-columns: 190px 1fr 1fr; background: #070b0e;">
-          <!-- Left: Document Outline -->
-          <div class="mockup-left-pane" style="background: #0e161c; border-right: 1px solid rgba(20, 184, 166, 0.15); padding: 12px; gap: 8px;">
-            <div class="mockup-pane-heading" style="color: #14b8a6; font-size: 10px;">DOCUMENT OUTLINE</div>
-            <div class="mockup-page-chip active" style="background: rgba(13, 148, 136, 0.15); border-color: #0d9488; color: #5eead4; font-size: 11px;">1. Executive Summary</div>
-            <div class="mockup-page-chip" style="padding-left: 18px; font-size: 10px; color: #94a3b8;">1.1 System Invariants</div>
-            <div class="mockup-page-chip" style="padding-left: 18px; font-size: 10px; color: #94a3b8;">1.2 Privacy Guarantees</div>
-            <div class="mockup-page-chip" style="color: #cbd5e1; font-size: 11px;">2. KaTeX Equations</div>
-            <div class="mockup-page-chip" style="padding-left: 18px; font-size: 10px; color: #94a3b8;">2.1 Schrödinger Evolution</div>
-            <div class="mockup-page-chip" style="color: #cbd5e1; font-size: 11px;">3. Mermaid Architecture</div>
-            <div class="mockup-page-chip" style="color: #cbd5e1; font-size: 11px;">4. Benchmark Telemetry</div>
-          </div>
-          <!-- Center: Markdown Code/Editor Pane -->
-          <div style="background: #070b0e; border-right: 1px solid rgba(20, 184, 166, 0.15); padding: 16px; font-family: monospace; font-size: 11px; line-height: 20px; color: #cbd5e1; overflow: hidden; display: flex; gap: 12px;">
-            <div style="color: #475569; user-select: none; text-align: right; width: 18px;">1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12<br>13<br>14<br>15</div>
-            <div style="flex: 1; overflow: hidden;">
-              <span style="color: #f472b6;">---</span><br>
-              <span style="color: #38bdf8;">title</span>: <span style="color: #34d399;">"Quantum Computing"</span><br>
-              <span style="color: #38bdf8;">tags</span>: [<span style="color: #fbbf24;">physics</span>, <span style="color: #fbbf24;">math</span>]<br>
-              <span style="color: #f472b6;">---</span><br><br>
-              <span style="color: #14b8a6; font-weight: bold;"># Quantum State Dynamics</span><br>
-              The state evolution obeys:<br><br>
-              <span style="color: #fbbf24;">$$i\hbar \frac{\partial}{\partial t} |\Psi(t)\rangle = \hat{H} |\Psi(t)\rangle$$</span><br><br>
-              <span style="color: #14b8a6; font-weight: bold;">## Density Operator Matrix</span><br>
-              $$\rho = \sum_i p_i |\psi_i\rangle\langle\psi_i|$$
-            </div>
-          </div>
-          <!-- Right: Rendered Typographic Preview Pane -->
-          <div style="background: #090e13; padding: 20px; overflow: hidden; color: #f1f5f9;">
-            <h1 style="font-size: 16px; font-weight: 700; color: #14b8a6; margin-bottom: 8px; border-bottom: 1px solid rgba(20,184,166,0.2); padding-bottom: 4px;">Quantum State Dynamics</h1>
-            <p style="font-size: 11px; color: #94a3b8; line-height: 1.6; margin-bottom: 10px;">The time-dependent state evolution of closed quantum systems obeys:</p>
-            <div style="background: rgba(13, 148, 136, 0.1); border: 1px solid rgba(20, 184, 166, 0.25); border-radius: 6px; padding: 10px; text-align: center; margin-bottom: 12px; font-family: 'Times New Roman', serif; font-size: 13px; color: #5eead4;">
-              <i>iħ</i> ∂/∂t |Ψ(t)⟩ = Ĥ |Ψ(t)⟩
-            </div>
-            <h2 style="font-size: 13px; font-weight: 600; color: #ffffff; margin-bottom: 6px;">Density Operator Matrix</h2>
-            <div style="background: rgba(13, 148, 136, 0.1); border: 1px solid rgba(20, 184, 166, 0.25); border-radius: 6px; padding: 10px; text-align: center; font-family: 'Times New Roman', serif; font-size: 13px; color: #5eead4;">
-              ρ = ∑ p<sub>i</sub> |ψ<sub>i</sub>⟩⟨ψ<sub>i</sub>|
-            </div>
           </div>
         </div>
       `;
@@ -5620,42 +5638,163 @@ console.log(initializeStudio(pdfStudio));`,
       `;
     }
 
-    if (app.id === 'medoc') {
+    if (app.id === 'medoc' || app.id === 'medocs') {
       return `
-        <!-- meDoc Studio (Markdown + KaTeX Typewriter) -->
+        <!-- meDocs Studio (Precision Paper WYSIWYG DOCX + KaTeX + Sarabun 16pt) -->
         <div class="mockup-menubar">
-          <span class="mockup-menu-item"><b>meDoc Studio</b></span>
+          <span class="mockup-menu-item"><b>meDocs</b></span>
           <span class="mockup-menu-item">File</span>
-          <span class="mockup-menu-item">Edit</span>
-          <span class="mockup-menu-item">Markdown</span>
-          <span class="mockup-menu-item">KaTeX Math</span>
+          <span class="mockup-menu-item">Home</span>
+          <span class="mockup-menu-item">Insert</span>
+          <span class="mockup-menu-item">Page Layout</span>
+          <span class="mockup-menu-item">KaTeX &amp; Mermaid</span>
           <span class="mockup-menu-item">Export</span>
         </div>
         <div class="mockup-ribbon">
           <div class="mockup-ribbon-left">
-            <span class="mockup-tool-chip active">☯ Zen Mode</span>
-            <span class="mockup-tool-chip">Live KaTeX Formula</span>
-            <span class="mockup-tool-chip">BibTeX Citations</span>
+            <span class="mockup-tool-chip active">TH Sarabun New · 16 pt</span>
+            <span class="mockup-tool-chip"><b>B</b> &nbsp;<i>I</i> &nbsp;<u>U</u></span>
+            <span class="mockup-tool-chip">∑ KaTeX Block</span>
+            <span class="mockup-tool-chip">A4 Ruler</span>
           </div>
           <div class="mockup-ribbon-right">
-            <span class="mockup-tool-chip" style="background: #4f46e5; color: #fff;">⬇ Render Academic PDF</span>
+            <span class="mockup-tool-chip" style="border-color: rgba(20,184,166,0.45); color: #5eead4;">Save .DOCX</span>
+            <span class="mockup-tool-chip" style="background: #0d9488; color: #ffffff;">Export PDF</span>
           </div>
         </div>
-        <div class="mockup-cockpit-layout" style="grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px;">
-          <div style="background: #090d1e; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 14px; font-family: monospace; font-size: 12px; color: #a5b4fc; line-height: 1.8;">
-            <span style="color: #6366f1;"># Quantum Algorithmic Complexity</span><br>
-            The Gaussian integral is defined as:<br>
-            $$\\int_{-\\infty}^{\\infty} e^{-x^2} dx = \\sqrt{\\pi}$$<br>
-            - **Privacy Guarantee**: 100% In-Device Memory Execution.<br>
-            - **Zero Network Egress**: 0 bytes sent outside machine.
-          </div>
-          <div style="background: #ffffff; color: #0f172a; border-radius: 6px; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 8px;">
-            <div style="font-size: 18px; font-weight: 800; color: #1e1b4b; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">Quantum Algorithmic Complexity</div>
-            <div style="font-size: 13px; color: #334155; line-height: 1.6;">The Gaussian integral is defined as:</div>
-            <div style="font-size: 18px; text-align: center; margin: 10px 0; font-family: serif; color: #0284c7; background: #f0fdf4; padding: 8px; border-radius: 4px;">
-              ∫<sub>-∞</sub><sup>∞</sup> e<sup>-x²</sup> dx = √π
+        <div style="height: 18px; background: #0b111e; border-bottom: 1px solid rgba(255,255,255,0.07); display: flex; align-items: center; justify-content: center; gap: 28px; font-family: var(--font-mono); font-size: 9px; color: #64748b;">
+          <span>1</span><span>·</span><span>2</span><span>·</span><span>3</span><span>·</span><span>4</span><span>·</span><span>5</span><span>·</span><span>6</span><span>·</span><span>7</span>
+        </div>
+        <div class="mockup-cockpit-layout" style="grid-template-columns: 170px 1fr; gap: 0;">
+          <div class="mockup-left-pane" style="background: #080c16; padding: 12px;">
+            <div class="mockup-pane-heading">DOCUMENT OUTLINE</div>
+            <div style="display: flex; flex-direction: column; gap: 6px; font-size: 10.5px; color: #cbd5e1;">
+              <div style="padding: 5px 8px; border-radius: 5px; background: rgba(20,184,166,0.14); color: #5eead4; font-weight: 600;">1. Executive Summary</div>
+              <div style="padding: 5px 8px; color: #94a3b8;">2. Gaussian Dispersion</div>
+              <div style="padding: 5px 8px; color: #94a3b8;">3. Local RAM Security</div>
+              <div style="padding: 5px 8px; color: #64748b;">4. Appendix (.DOCX)</div>
             </div>
-            <div style="font-size: 11px; color: #64748b;">• <b>Privacy Guarantee</b>: 100% In-Device Memory Execution.<br>• <b>Zero Network Egress</b>: 0 bytes sent outside machine.</div>
+          </div>
+          <div class="mockup-center-stage" style="background: #0d1322; padding: 14px; display: flex; justify-content: center; overflow: hidden;">
+            <div style="width: 100%; max-width: 480px; background: #fcfbf9; color: #0f172a; border-radius: 4px; padding: 18px 24px; box-shadow: 0 10px 28px rgba(0,0,0,0.45); display: flex; flex-direction: column; gap: 8px;">
+              <div style="display: flex; justify-content: space-between; font-size: 9.5px; color: #64748b; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; font-family: var(--font-mono);">
+                <span>DOC-2569-014 · A4 PORTRAIT</span>
+                <span>100% LOCAL RAM</span>
+              </div>
+              <div style="font-size: 15px; font-weight: 700; color: #0f172a;">บันทึกข้อความ: โครงสร้างสถาปัตยกรรมประมวลผลในเครื่อง</div>
+              <div style="font-size: 11.5px; color: #334155; line-height: 1.65;">ระบบเอกสารวิศวกรรมรองรับการจัดหน้ามาตรฐานราชการไทย และสมการคณิตศาสตร์ความละเอียดสูง:</div>
+              <div style="font-size: 15px; text-align: center; margin: 4px 0; font-family: 'Cambria Math', 'STIX Two Math', serif; color: #0f766e; background: #f0fdfa; border: 1px solid #ccfbf1; padding: 8px; border-radius: 4px;">
+                ∫<sub>-∞</sub><sup>∞</sup> e<sup>-x²</sup> dx = √π &nbsp; · &nbsp; σ<sub>xy</sub> = ±0.004 m
+              </div>
+              <div style="font-size: 10.5px; color: #475569; line-height: 1.55;">• บันทึกและเปิดไฟล์ Word (.docx) ต้นฉบับโดยไม่เพี้ยน<br>• ส่งออก PDF คมชัดระดับสิ่งพิมพ์โดยไม่ส่งข้อมูลออกนอกเครื่อง</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (app.id === 'meide') {
+      return `
+        <!-- meIDE AI Workbench (OLED Code Editor + Terminal + Local Copilot) -->
+        <div class="mockup-menubar">
+          <span class="mockup-menu-item"><b>meIDE</b></span>
+          <span class="mockup-menu-item">File</span>
+          <span class="mockup-menu-item">Edit</span>
+          <span class="mockup-menu-item">Selection</span>
+          <span class="mockup-menu-item">View</span>
+          <span class="mockup-menu-item">Terminal</span>
+        </div>
+        <div class="mockup-ribbon">
+          <div class="mockup-ribbon-left">
+            <span class="mockup-tool-chip active">engine.ts</span>
+            <span class="mockup-tool-chip">README.md</span>
+            <span class="mockup-tool-chip">tauri.conf.json</span>
+          </div>
+          <div class="mockup-ribbon-right">
+            <span class="mockup-tool-chip" style="border-color: rgba(56,189,248,0.4); color: #7dd3fc;">Split Preview</span>
+            <span class="mockup-tool-chip" style="background: #0284c7; color: #ffffff;">Local AI Copilot</span>
+          </div>
+        </div>
+        <div class="mockup-cockpit-layout" style="grid-template-columns: 152px 1fr 196px; gap: 0;">
+          <div class="mockup-left-pane" style="background: #070a12; padding: 10px; font-family: var(--font-mono); font-size: 10.5px;">
+            <div class="mockup-pane-heading">EXPLORER</div>
+            <div style="display: flex; flex-direction: column; gap: 5px; color: #94a3b8;">
+              <div style="color: #e2e8f0; font-weight: 600;">▾ mecraft-core</div>
+              <div style="padding-left: 10px; color: #38bdf8; background: rgba(56,189,248,0.1); border-radius: 4px; padding-top: 3px; padding-bottom: 3px;">ts engine.ts</div>
+              <div style="padding-left: 10px;">rs vault.rs</div>
+              <div style="padding-left: 10px;">md README.md</div>
+              <div style="padding-left: 10px;">{} package.json</div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; background: #090d16; border-right: 1px solid rgba(255,255,255,0.06);">
+            <div style="flex: 1; padding: 12px 14px; font-family: var(--font-mono); font-size: 11px; line-height: 1.65; color: #e2e8f0;">
+              <div><span style="color:#475569;">01</span> <span style="color:#c084fc;">export interface</span> <span style="color:#38bdf8;">VaultTelemetry</span> {</div>
+              <div><span style="color:#475569;">02</span> &nbsp;&nbsp;ramBufferMb: <span style="color:#34d399;">number</span>;</div>
+              <div><span style="color:#475569;">03</span> &nbsp;&nbsp;zeroEgressVerified: <span style="color:#34d399;">boolean</span>;</div>
+              <div><span style="color:#475569;">04</span> }</div>
+              <div><span style="color:#475569;">05</span> <span style="color:#c084fc;">export function</span> <span style="color:#fbbf24;">verifySandbox</span>(): <span style="color:#38bdf8;">VaultTelemetry</span> {</div>
+              <div><span style="color:#475569;">06</span> &nbsp;&nbsp;<span style="color:#c084fc;">return</span> { ramBufferMb: <span style="color:#f472b6;">34.2</span>, zeroEgressVerified: <span style="color:#38bdf8;">true</span> };</div>
+              <div><span style="color:#475569;">07</span> }</div>
+            </div>
+            <div style="height: 68px; background: #05080f; border-top: 1px solid rgba(255,255,255,0.08); padding: 7px 12px; font-family: var(--font-mono); font-size: 10px; line-height: 1.55; color: #94a3b8;">
+              <div style="color:#38bdf8;">meide&gt; npm run typecheck &amp;&amp; cargo check</div>
+              <div style="color:#34d399;">✓ 0 errors · 100% In-Device RAM Sandbox · 142ms</div>
+            </div>
+          </div>
+          <div class="mockup-right-pane" style="background: #080c15; padding: 10px;">
+            <div class="mockup-pane-heading">IN-DEVICE AI</div>
+            <div class="mockup-tool-card" style="border-color: rgba(56,189,248,0.22);">
+              <div class="mockup-tool-title">Security Audit</div>
+              <div class="mockup-tool-desc">Zero outbound sockets detected in engine.ts.</div>
+              <span class="mockup-tool-badge">0 B Egress</span>
+            </div>
+            <div class="mockup-tool-card">
+              <div class="mockup-tool-title">AST Context</div>
+              <div class="mockup-tool-desc">Indexed 42 symbols locally in RAM.</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (app.id === 'coming-soon') {
+      return `
+        <!-- Upcoming Creative Suite Preview (Intentionally Blurred via .body-is-wireframe) -->
+        <div class="mockup-menubar">
+          <span class="mockup-menu-item"><b>meCrafts Lab</b></span>
+          <span class="mockup-menu-item">Canvas</span>
+          <span class="mockup-menu-item">Vector</span>
+          <span class="mockup-menu-item">Color RAW</span>
+          <span class="mockup-menu-item">3D &amp; Audio</span>
+        </div>
+        <div class="mockup-ribbon">
+          <div class="mockup-ribbon-left">
+            <span class="mockup-tool-chip active">GPU Pipeline</span>
+            <span class="mockup-tool-chip">16-Bit RAW</span>
+            <span class="mockup-tool-chip">Bézier CAD</span>
+          </div>
+          <div class="mockup-ribbon-right">
+            <span class="mockup-tool-chip">Internal R&amp;D Build</span>
+          </div>
+        </div>
+        <div class="mockup-cockpit-layout" style="grid-template-columns: 160px 1fr 190px; gap: 10px; padding: 12px;">
+          <div style="background: #0b1222; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="height: 64px; border-radius: 6px; background: linear-gradient(135deg in oklab, rgba(59,130,246,0.25), rgba(16,185,129,0.2));"></div>
+            <div style="height: 64px; border-radius: 6px; background: linear-gradient(135deg in oklab, rgba(245,158,11,0.22), rgba(168,85,247,0.2));"></div>
+            <div style="height: 48px; border-radius: 6px; background: rgba(255,255,255,0.05);"></div>
+          </div>
+          <div style="background: #070b14; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+            <svg width="240" height="170" viewBox="0 0 240 170" fill="none">
+              <circle cx="120" cy="85" r="56" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 4" fill="rgba(56,189,248,0.08)"/>
+              <polygon points="120,34 172,118 68,118" stroke="#f59e0b" stroke-width="2" fill="rgba(245,158,11,0.12)"/>
+              <path d="M24 140 C 76 52, 164 148, 216 48" stroke="#10b981" stroke-width="2.5"/>
+            </svg>
+          </div>
+          <div style="background: #0b1222; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="height: 76px; border-radius: 50%; width: 76px; margin: 4px auto; background: conic-gradient(from 0deg, #f59e0b, #10b981, #38bdf8, #a855f7, #f59e0b); opacity: 0.75;"></div>
+            <div style="height: 10px; border-radius: 99px; background: rgba(255,255,255,0.12);"></div>
+            <div style="height: 10px; width: 75%; border-radius: 99px; background: rgba(255,255,255,0.12);"></div>
+            <div style="height: 36px; border-radius: 6px; background: rgba(245,158,11,0.18);"></div>
           </div>
         </div>
       `;
@@ -5905,20 +6044,42 @@ console.log(initializeStudio(pdfStudio));`,
 
   private renderAppsGrid(): string {
     const apps = this.filteredApps();
-    const activeApp = SHOWCASE_APPS.find(a => a.id === this.activeStudioId) || apps[0] || SHOWCASE_APPS[0];
+    const spotlightItems = SPOTLIGHT_SHOWCASE_ITEMS;
+    const activeSpotlight = spotlightItems.find(a => a.id === this.activeStudioId) || spotlightItems[0];
+    const activeEcoApp = SHOWCASE_APPS.find(a => a.id === this.activeStudioId) || apps[0] || SHOWCASE_APPS[0];
+    const isTh = this.lang === 'th';
 
     return `
     <section class="portal-apps-section" id="apps-grid" aria-labelledby="apps-title">
       <div class="portal-section-inner">
-        <div class="showcase-header">
+        <!-- 1. Flagship 3-Studio Interactive Spotlight Stream (meDocs, meIDE, Coming Soon) -->
+        <div class="spotlight-section-header" id="flagship-spotlight">
+          <div class="spotlight-section-heading">
+            <span class="section-eyebrow">${isTh ? 'โปรแกรมเรือธงพร้อมใช้งาน · พรีวิวหน้าต่างทำงานจริง' : 'FLAGSHIP WORKSTATIONS · INTERACTIVE COCKPIT PREVIEW'}</span>
+            <h2 class="spotlight-section-title">${isTh ? 'สตูดิโอหลักที่เปิดใช้งานวันนี้ และแผนพัฒนารุ่นถัดไป' : 'Active Production Workstations & Upcoming Lab'}</h2>
+            <p class="spotlight-section-subtitle">${isTh ? 'เริ่มต้นใช้งานทันทีกับ meDocs และ meIDE แบบประมวลผลในเครื่อง 100% ส่วนชุดสตูดิโอเฉพาะทางอื่นๆ กำลังอยู่ระหว่างการพัฒนา' : 'Launch meDocs and meIDE immediately with 100% local RAM privacy, while next-wave creative studios remain under active engineering.'}</p>
+          </div>
+          <div class="studio-nav-wrapper">
+            <nav class="studio-nav-bar" role="tablist" aria-label="Featured Studios Quick Switcher">
+              ${spotlightItems.map(app => this.renderStudioNavPill(app, app.id === activeSpotlight.id)).join('')}
+            </nav>
+          </div>
+        </div>
+
+        <div class="studios-spotlight-stream" id="studios-spotlight-stream">
+          ${spotlightItems.map(app => this.renderStudioSpotlight(app)).join('')}
+        </div>
+
+        <!-- 2. Shared Product Library -->
+        <div class="showcase-header showcase-library-header">
           <div class="showcase-header-left">
             <div class="section-eyebrow" aria-hidden="true">${this.catalogProducts.length} SHARED PRODUCTS · WEB &amp; WINDOWS</div>
-            <h2 class="section-title" id="apps-title">${this.lang === 'th' ? 'คลังผลิตภัณฑ์ meCrafts &amp; meCraft' : 'meCrafts &amp; meCraft Shared Product Library'}</h2>
-            <p class="section-subtitle">${this.lang === 'th' ? 'ค้นหา กรองตามหมวด แพลตฟอร์ม และสถานะ สำรวจโปรแกรม แชร์ลิงก์ /apps/<id>/ หรือดาวน์โหลดรุ่น Windows ได้โดยไม่ต้องล็อกอิน' : 'Search and filter by category, platform, and status. Explore studios, share /apps/<id>/ links, or download for Windows without signing in.'}</p>
+            <h2 class="section-title" id="apps-title">${isTh ? 'คลังผลิตภัณฑ์ meCrafts &amp; meCraft' : 'meCrafts &amp; meCraft Shared Product Library'}</h2>
+            <p class="section-subtitle">${isTh ? 'ค้นหา กรองตามหมวด แพลตฟอร์ม และสถานะ สำรวจโปรแกรม แชร์ลิงก์ /apps/<id>/ หรือดาวน์โหลดรุ่น Windows ได้โดยไม่ต้องล็อกอิน' : 'Search and filter by category, platform, and status. Explore studios, share /apps/<id>/ links, or download for Windows without signing in.'}</p>
           </div>
           <div class="showcase-header-pill" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
             <button type="button" class="shared-btn-secondary" data-open-homescreen-guide="true">
-              📲 ${this.lang === 'th' ? 'เพิ่มไปยังหน้าจอโฮม' : 'Add to Home Screen'}
+              ${isTh ? 'เพิ่มไปยังหน้าจอโฮม' : 'Add to Home Screen'}
             </button>
           </div>
         </div>
@@ -5939,36 +6100,19 @@ console.log(initializeStudio(pdfStudio));`,
           </div>
         </div>
 
-        <!-- 1. Horizontal Studio Quick Switcher Bar -->
-        <div class="studio-nav-wrapper">
-          <nav class="studio-nav-bar" role="tablist" aria-label="Creative Studios Quick Switcher">
-            ${SHOWCASE_APPS.map(app => this.renderStudioNavPill(app, app.id === activeApp.id)).join('')}
-          </nav>
-        </div>
-
-        <!-- 2. All Studios Spotlight Stream -->
-        <div class="studios-spotlight-stream" id="studios-spotlight-stream">
-          ${apps.length > 0 ? apps.map(app => this.renderStudioSpotlight(app)).join('') : `
-            <div class="apps-empty" role="status">
-              <div class="apps-empty-icon" aria-hidden="true">🔍</div>
-              <p>${this.lang === 'en' ? 'No programs match your search.' : 'ไม่พบโปรแกรมที่ตรงกับการค้นหา'}</p>
-            </div>
-          `}
-        </div>
-
         <!-- 3. All Studios Ecosystem Overview Grid -->
         <div class="ecosystem-overview-section" id="ecosystem-overview">
           <div class="ecosystem-overview-header">
             <div class="ecosystem-title-wrap">
               <span class="ecosystem-eyebrow">ECOSYSTEM MATRIX</span>
-              <h3 class="ecosystem-overview-title">${this.lang === 'th' ? `สำรวจทั้ง ${SHOWCASE_APPS.length} โปรแกรมในเครือ meCrafts` : `Explore All ${SHOWCASE_APPS.length} meCrafts Workstations & Utilities`}</h3>
+              <h3 class="ecosystem-overview-title">${isTh ? `สำรวจทั้ง ${SHOWCASE_APPS.length} โปรแกรมในเครือ meCrafts` : `Explore All ${SHOWCASE_APPS.length} meCrafts Workstations & Utilities`}</h3>
             </div>
             <div class="ecosystem-overview-meta">
-              <span class="ecosystem-count-pill">${apps.length} / ${SHOWCASE_APPS.length} ${this.lang === 'th' ? 'โปรแกรม' : 'Apps'}</span>
+              <span class="ecosystem-count-pill">${apps.length} / ${SHOWCASE_APPS.length} ${isTh ? 'โปรแกรม' : 'Apps'}</span>
             </div>
           </div>
           <div class="ecosystem-grid" id="ecosystem-grid" role="list" aria-label="meCrafts ecosystem catalog">
-            ${apps.length > 0 ? apps.map(app => this.renderEcosystemCard(app, app.id === activeApp.id)).join('') : ''}
+            ${apps.length > 0 ? apps.map(app => this.renderEcosystemCard(app, app.id === activeEcoApp.id)).join('') : ''}
           </div>
         </div>
       </div>
@@ -5977,29 +6121,37 @@ console.log(initializeStudio(pdfStudio));`,
 
   private renderStudioNavPill(app: ShowcaseApp, isActive: boolean): string {
     const isAppActive = app.status === 'active';
-    const cleanName = app.name.replace(' Studio', '').replace(' Radial Converter', '');
+    const isTh = this.lang === 'th';
+    const pillLabel = app.id === 'coming-soon'
+      ? (isTh ? 'Coming Soon (กำลังพัฒนา)' : 'Coming Soon')
+      : app.name;
     return `
     <button
       type="button"
-      class="studio-nav-pill ${isActive ? 'active' : ''}"
+      class="studio-nav-pill ${isActive ? 'active' : ''} ${!isAppActive ? 'pill-is-indev' : ''}"
       data-studio-id="${app.id}"
       role="tab"
       aria-selected="${isActive}"
       style="--pill-accent: ${app.accentColor}; --pill-glow: ${app.glowColor};"
     >
       <span class="pill-emblem" aria-hidden="true">${getAppIcon(app.id, app.accentColor)}</span>
-      <span class="pill-title">${cleanName}</span>
-      <span class="pill-status-dot ${isAppActive ? 'dot-active' : 'dot-indev'}" title="${isAppActive ? 'Active Production' : 'In Development'}"></span>
+      <span class="pill-title">${pillLabel}</span>
+      <span class="pill-status-dot ${isAppActive ? 'dot-active' : 'dot-indev'}" title="${isAppActive ? 'Active Production' : 'Coming Soon'}"></span>
     </button>`;
   }
 
   private renderStudioSpotlight(app: ShowcaseApp): string {
     const isActive = app.status === 'active';
+    const isTh = this.lang === 'th';
     const catLabel = app.categoryLabel[this.lang];
     const tagline = app.tagline[this.lang];
     const desc = app.description[this.lang];
     const engineText = app.enginePill ? app.enginePill[this.lang] : '100% In-Device Memory';
     const specsList = app.specs ? app.specs[this.lang] : [];
+    const webRoute = app.downloadUrl || `/${app.id}/`;
+    const displayName = app.id === 'coming-soon'
+      ? (isTh ? 'Coming Soon · สตูดิโอรุ่นถัดไป' : 'Coming Soon · Next-Wave Studios')
+      : app.name;
 
     return `
     <article class="studio-spotlight-card ${isActive ? 'spotlight-active' : 'spotlight-indev'}" id="spotlight-${app.id}" style="--spotlight-accent: ${app.accentColor}; --spotlight-glow: ${app.glowColor};">
@@ -6007,82 +6159,85 @@ console.log(initializeStudio(pdfStudio));`,
         <!-- Left: Studio Details & Action CTAs -->
         <div class="studio-spotlight-info">
           <div class="spotlight-info-header">
-            <div class="spotlight-emblem" aria-hidden="true" style="background: radial-gradient(circle, ${app.glowColor} 0%, transparent 70%);">
+            <div class="spotlight-emblem" aria-hidden="true">
               ${getAppIcon(app.id, app.accentColor)}
             </div>
             <div class="spotlight-meta">
               <div class="spotlight-badges">
-                <span class="spotlight-cat-badge" style="color: ${app.accentColor}; border-color: ${app.accentColor}40;">${catLabel}</span>
+                <span class="spotlight-cat-badge" style="color: ${app.accentColor}; border-color: ${app.accentColor}45;">${catLabel}</span>
                 <span class="spotlight-status-pill ${isActive ? 'status-active' : 'status-indev'}">
                   <span class="status-dot" aria-hidden="true"></span>
-                  ${isActive ? this.t.statusActive : this.t.statusInDev}
+                  ${isActive ? this.t.statusActive : (isTh ? 'กำลังพัฒนา · เร็วๆ นี้' : 'Coming Soon · In Dev')}
                 </span>
               </div>
-              <span class="spotlight-version">${app.version}</span>
+              <span class="spotlight-version">${app.version}${app.exeSize ? ` · ${app.exeSize}` : ''}</span>
             </div>
           </div>
 
           <div class="spotlight-body">
-            <h3 class="spotlight-name">${app.name}</h3>
+            <h3 class="spotlight-name">${displayName}</h3>
             <p class="spotlight-tagline">${tagline}</p>
             <p class="spotlight-desc">${desc}</p>
 
             <div class="spotlight-engine-badge">
-              <span>⚡</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               <span>${engineText}</span>
             </div>
 
             ${specsList.length > 0 ? `
               <div class="spotlight-specs-list" aria-label="Studio specifications">
-                ${specsList.map(s => `<span class="spotlight-spec-tag">✦ ${escapeHtml(s)}</span>`).join('')}
+                ${specsList.map(s => `<span class="spotlight-spec-tag">${escapeHtml(s)}</span>`).join('')}
               </div>
             ` : ''}
-
-            ${app.artcraftEquivalent ? `<p class="spotlight-equivalent" aria-label="Inspired by">✧ ${app.artcraftEquivalent}</p>` : ''}
           </div>
 
-          <!-- Contextual Action Buttons -->
+          <!-- Contextual Action Buttons (Primary Action Dominance + Button-in-Button) -->
           <div class="spotlight-action-row">
             ${isActive ? `
-              <div class="spotlight-actions-flex" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-                <a href="${SUITE_DOWNLOAD_URL}" class="spotlight-cta-btn" style="background: ${app.accentColor}; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 700;">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  <span>${this.lang === 'th' ? 'รับผ่าน meCraft' : 'Get via meCraft'}</span>
-                </a>
-                <a href="./downloads" class="quick-launch-chip" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px;">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                  <span>${this.lang === 'th' ? 'ศูนย์ดาวน์โหลด' : 'Downloads Hub'}</span>
-                </a>
-                ${app.exeSize ? `
-                  <span class="quick-launch-chip" style="font-size: 11px; opacity: 0.8;">
-                    ${app.exeSize}
+              <div class="spotlight-actions-flex">
+                <a href="${webRoute}" class="spotlight-cta-btn spotlight-cta-island" data-launch-web-studio="${app.id}">
+                  <span class="spotlight-cta-label">${isTh ? `เปิดใช้งาน ${app.name}` : `Launch ${app.name}`}</span>
+                  <span class="spotlight-cta-trailing" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
                   </span>
-                ` : ''}
+                </a>
+                <a href="${SUITE_DOWNLOAD_URL}" class="spotlight-secondary-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>${isTh ? 'ดาวน์โหลด Windows' : 'Windows Installer'}</span>
+                </a>
               </div>
             ` : `
               <div class="spotlight-indev-group">
-                <a href="https://github.com/methastrategy/meCraft#roadmap" target="_blank" rel="noopener noreferrer" class="spotlight-cta-roadmap">
-                  <span>✦ ${this.lang === 'th' ? 'ติดตามแผนพัฒนาบน GitHub Roadmap' : 'View Development Roadmap on GitHub'} →</span>
+                <a href="#ecosystem-overview" class="spotlight-cta-roadmap">
+                  <span>${isTh ? 'ดูรายชื่อสตูดิโอที่กำลังพัฒนา' : 'Explore Upcoming Studios Roadmap'}</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
                 </a>
                 <span class="spotlight-suite-note">
-                  ${this.lang === 'th' ? 'กำลังพัฒนาภายใต้สัญญาอนุญาต MIT Open Source' : 'In active development under MIT Open Source License'}
+                  ${isTh ? 'ภาพตัวอย่างถูกเบลอไว้ชั่วคราวระหว่างการพัฒนาและทดสอบระบบภายใน' : 'Preview intentionally blurred while core native engines are in active development'}
                 </span>
               </div>
             `}
           </div>
         </div>
 
-        <!-- Right: Windows Native Desktop UI Mockup with Watermark Header -->
+        <!-- Right: Windows Native Desktop UI Mockup -->
         <div class="studio-spotlight-preview">
           <div class="spotlight-preview-bar">
             <div class="preview-bar-left">
               <span class="preview-bar-dot ${!isActive ? 'dot-amber' : ''}" aria-hidden="true"></span>
-              <span class="preview-bar-label">${isActive ? 'Live Native Desktop Simulator (Windows 11 x64)' : 'Conceptual Architecture Blueprint & Wireframe (WIP)'}</span>
+              <span class="preview-bar-label">${isActive ? (isTh ? `หน้าต่างจำลองการทำงานจริง (${app.name} · Windows 11 & Web)` : `Live Workbench Preview (${app.name} · Windows 11 & Web)`) : (isTh ? 'ตัวอย่างสถาปัตยกรรมอยู่ระหว่างพัฒนา (เบลอภาพชั่วคราว)' : 'In-Development Preview (Blurred During Active R&D)')}</span>
             </div>
-            <button type="button" class="btn-inspect-modal" id="btn-inspect-${app.id}" data-inspect-app="${app.id}" title="Inspect Fullscreen">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-              <span>Inspect</span>
-            </button>
+            ${isActive ? `
+              <button type="button" class="btn-inspect-modal" id="btn-inspect-${app.id}" data-inspect-app="${app.id}" title="Inspect Fullscreen">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                <span>${isTh ? 'ขยายเต็มจอ' : 'Inspect'}</span>
+              </button>
+            ` : `
+              <span class="spotlight-preview-lock-pill">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span>Coming Soon</span>
+              </span>
+            `}
           </div>
           <div class="spotlight-window-mount">
             ${this.renderDesktopPreviewInline(app)}
@@ -6251,7 +6406,10 @@ console.log(initializeStudio(pdfStudio));`,
 
   private renderFullscreenMockupModal(): string {
     if (!this.isFullscreenMockupOpen) return '';
-    const activeApp = SHOWCASE_APPS.find(a => a.id === this.activeStudioId) || SHOWCASE_APPS[0];
+    const activeApp =
+      SPOTLIGHT_SHOWCASE_ITEMS.find(a => a.id === this.activeStudioId) ||
+      SHOWCASE_APPS.find(a => a.id === this.activeStudioId) ||
+      SPOTLIGHT_SHOWCASE_ITEMS[0];
 
     return `
     <div class="fullscreen-modal-backdrop" id="fullscreen-modal-backdrop" role="dialog" aria-modal="true" aria-label="Desktop Preview Fullscreen">
@@ -6259,7 +6417,7 @@ console.log(initializeStudio(pdfStudio));`,
         <div class="fullscreen-modal-header">
           <div class="fullscreen-modal-title">
             <span class="window-app-icon">${getAppIcon(activeApp.id, activeApp.accentColor)}</span>
-            <span>${activeApp.name} — ${this.lang === 'th' ? 'หน้าต่างจำลองซอฟต์แวร์จริงบน Windows 11' : 'Native Desktop UI Inspector'}</span>
+            <span>${activeApp.name} - ${this.lang === 'th' ? 'หน้าต่างจำลองซอฟต์แวร์จริงบน Windows 11' : 'Native Desktop UI Inspector'}</span>
           </div>
           <button type="button" class="fullscreen-modal-close" id="btn-close-fullscreen-modal" aria-label="Close fullscreen view">✕</button>
         </div>
@@ -8084,21 +8242,21 @@ console.log(initializeStudio(pdfStudio));`,
   }
 
   private scrollToStudio(studioId: string) {
-    this.activeStudioId = studioId;
+    const resolvedSpotlightId =
+      studioId === 'medocs' || studioId === 'medoc'
+        ? 'medocs'
+        : studioId === 'meide'
+          ? 'meide'
+          : SPOTLIGHT_SHOWCASE_ITEMS.some(item => item.id === studioId)
+            ? studioId
+            : 'coming-soon';
 
-    let targetEl = document.getElementById(`spotlight-${studioId}`);
-    if (!targetEl) {
-      // If target studio was filtered out, reset category filter
-      this.activeFilter = 'all';
-      this.searchQuery = '';
-      this.render();
-      this.attachListeners();
-      targetEl = document.getElementById(`spotlight-${studioId}`);
-    }
+    this.activeStudioId = resolvedSpotlightId;
+    const targetEl = document.getElementById(`spotlight-${resolvedSpotlightId}`);
 
     // Update active class on nav pills
     document.querySelectorAll<HTMLElement>('.studio-nav-pill').forEach(pill => {
-      const isCur = pill.getAttribute('data-studio-id') === studioId;
+      const isCur = pill.getAttribute('data-studio-id') === resolvedSpotlightId;
       pill.classList.toggle('active', isCur);
       pill.setAttribute('aria-selected', String(isCur));
       if (isCur) {
@@ -8266,17 +8424,19 @@ console.log(initializeStudio(pdfStudio));`,
     if (ecoPill) ecoPill.textContent = `${this.filteredApps().length} / ${SHOWCASE_APPS.length} ${this.lang === 'th' ? 'โปรแกรม' : 'Apps'}`;
 
     // 5. Spotlight Info Cards (ZERO touch to .studio-spotlight-preview to guarantee ZERO flicker!)
-    SHOWCASE_APPS.forEach(app => {
+    SPOTLIGHT_SHOWCASE_ITEMS.forEach(app => {
       const card = document.getElementById(`spotlight-${app.id}`);
       if (!card) return;
 
-      const catPill = card.querySelector('.spotlight-cat-pill');
+      const catPill = card.querySelector('.spotlight-cat-badge');
       if (catPill) catPill.textContent = app.categoryLabel[this.lang];
 
       const statusPill = card.querySelector('.spotlight-status-pill');
       if (statusPill) {
         const dot = statusPill.querySelector('.status-dot');
-        const text = app.status === 'active' ? this.t.statusActive : this.t.statusInDev;
+        const text = app.status === 'active'
+          ? this.t.statusActive
+          : (this.lang === 'th' ? 'กำลังพัฒนา · เร็วๆ นี้' : 'Coming Soon · In Dev');
         statusPill.innerHTML = `${dot ? dot.outerHTML : ''}${text}`;
       }
 
@@ -8292,27 +8452,29 @@ console.log(initializeStudio(pdfStudio));`,
       const specsEl = card.querySelector('.spotlight-specs-list');
       const specsList = app.specs ? (app.specs[this.lang] || app.specs.en) : [];
       if (specsEl && specsList.length > 0) {
-        specsEl.innerHTML = specsList.map(s => `<span class="spotlight-spec-tag">✦ ${escapeHtml(s)}</span>`).join('');
+        specsEl.innerHTML = specsList.map(s => `<span class="spotlight-spec-tag">${escapeHtml(s)}</span>`).join('');
       }
 
-      const dlBtnSpan = card.querySelector('.spotlight-cta-btn span');
+      const dlBtnSpan = card.querySelector('.spotlight-cta-label');
       if (dlBtnSpan) {
-        dlBtnSpan.textContent = this.lang === 'th' ? 'รับผ่าน meCraft' : 'Get via meCraft';
+        dlBtnSpan.textContent = this.lang === 'th' ? `เปิดใช้งาน ${app.name}` : `Launch ${app.name}`;
       }
 
-      const hubBtnSpan = card.querySelector('.quick-launch-chip span');
+      const hubBtnSpan = card.querySelector('.spotlight-secondary-btn span');
       if (hubBtnSpan) {
-        hubBtnSpan.textContent = this.lang === 'th' ? 'ศูนย์ดาวน์โหลด' : 'Downloads Hub';
+        hubBtnSpan.textContent = this.lang === 'th' ? 'ดาวน์โหลด Windows' : 'Windows Installer';
       }
 
       const roadmapSpan = card.querySelector('.spotlight-cta-roadmap span');
       if (roadmapSpan) {
-        roadmapSpan.textContent = `✦ ${this.lang === 'th' ? 'ติดตามแผนพัฒนาบน GitHub Roadmap' : 'View Development Roadmap on GitHub'} →`;
+        roadmapSpan.textContent = this.lang === 'th' ? 'ดูรายชื่อสตูดิโอที่กำลังพัฒนา' : 'Explore Upcoming Studios Roadmap';
       }
 
       const suiteNote = card.querySelector('.spotlight-suite-note');
       if (suiteNote) {
-        suiteNote.textContent = this.lang === 'th' ? 'กำลังพัฒนาภายใต้สัญญาอนุญาต MIT Open Source' : 'In active development under MIT Open Source License';
+        suiteNote.textContent = this.lang === 'th'
+          ? 'ภาพตัวอย่างถูกเบลอไว้ชั่วคราวระหว่างการพัฒนาและทดสอบระบบภายใน'
+          : 'Preview intentionally blurred while core native engines are in active development';
       }
     });
 
@@ -8336,22 +8498,13 @@ console.log(initializeStudio(pdfStudio));`,
     if (footerDl) footerDl.textContent = this.lang === 'th' ? 'ดาวน์โหลด meCraft' : 'Download meCraft';
   }
 
-private updateGrid() {
+  private updateGrid() {
     const apps = this.filteredApps();
     const streamEl = document.getElementById('studios-spotlight-stream');
     if (streamEl) {
-      if (apps.length > 0) {
-        streamEl.innerHTML = apps.map(app => this.renderStudioSpotlight(app)).join('');
-        this.bindSpotlightListeners();
-        this.setupScrollSpy();
-      } else {
-        streamEl.innerHTML = `
-          <div class="apps-empty" role="status">
-            <div class="apps-empty-icon" aria-hidden="true">🔍</div>
-            <p>${this.lang === 'en' ? 'No programs match your search.' : 'ไม่พบโปรแกรมที่ตรงกับการค้นหา'}</p>
-          </div>
-        `;
-      }
+      streamEl.innerHTML = SPOTLIGHT_SHOWCASE_ITEMS.map(app => this.renderStudioSpotlight(app)).join('');
+      this.bindSpotlightListeners();
+      this.setupScrollSpy();
     }
 
     const ecoGrid = document.getElementById('ecosystem-grid');

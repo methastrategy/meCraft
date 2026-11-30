@@ -23,6 +23,7 @@ import {
   escapeHtml,
   TRANSLATIONS,
   SHOWCASE_APPS,
+  SPOTLIGHT_SHOWCASE_ITEMS,
   MeCraftsPortal,
   renderMarkdownHtml,
   getFileLanguage,
@@ -1245,6 +1246,34 @@ describe('meCraft Launcher Core & Catalog Engine', () => {
       expect(portal.isAuthModalOpen).toBe(false);
       expect(setStageSpy).toHaveBeenCalledWith('main');
     }, 20000);
+
+    it('renders strictly 3 curated Spotlight Stream programs (meDocs, meIDE, and blurred Coming Soon)', () => {
+      const { doc } = setupMockDom();
+      doc.body.innerHTML = '<div id="app"></div>';
+      const portal = new MeCraftsPortal();
+      portal.forceDesktopMode = false;
+      (portal as any).render();
+
+      expect(SPOTLIGHT_SHOWCASE_ITEMS.map(item => item.id)).toEqual(['medocs', 'meide', 'coming-soon']);
+
+      const navPills = Array.from(doc.querySelectorAll('.studio-nav-pill')) as HTMLElement[];
+      expect(navPills.length).toBe(3);
+      expect(navPills.map((p: HTMLElement) => p.getAttribute('data-studio-id'))).toEqual(['medocs', 'meide', 'coming-soon']);
+
+      const streamEl = doc.getElementById('studios-spotlight-stream')!;
+      expect(streamEl).not.toBeNull();
+      const spotlightCards = Array.from(streamEl.querySelectorAll('.studio-spotlight-card')) as HTMLElement[];
+      expect(spotlightCards.length).toBe(3);
+      expect(spotlightCards.map((c: HTMLElement) => c.id)).toEqual(['spotlight-medocs', 'spotlight-meide', 'spotlight-coming-soon']);
+
+      const comingSoonCard = doc.getElementById('spotlight-coming-soon');
+      expect(comingSoonCard?.classList.contains('spotlight-indev')).toBe(true);
+      const previewImg = comingSoonCard?.querySelector('.spotlight-preview-img');
+      expect(previewImg).not.toBeNull();
+      expect(previewImg?.classList.contains('is-blurred')).toBe(true);
+      expect(comingSoonCard?.querySelector('.coming-soon-image-overlay')).not.toBeNull();
+      expect(streamEl.querySelector('.mockup-menubar')).toBeNull();
+    });
   });
 
 });
