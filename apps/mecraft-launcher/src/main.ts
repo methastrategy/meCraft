@@ -8254,32 +8254,47 @@ console.log(initializeStudio(pdfStudio));`,
     this.activeStudioId = resolvedSpotlightId;
     const targetEl = document.getElementById(`spotlight-${resolvedSpotlightId}`);
 
-    // Update active class on nav pills
-    document.querySelectorAll<HTMLElement>('.studio-nav-pill').forEach(pill => {
-      const isCur = pill.getAttribute('data-studio-id') === resolvedSpotlightId;
-      pill.classList.toggle('active', isCur);
-      pill.setAttribute('aria-selected', String(isCur));
-      if (isCur) {
-        pill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-      }
-    });
-
-    // Update active class on ecosystem cards
-    document.querySelectorAll<HTMLElement>('.ecosystem-card').forEach(card => {
-      const isCur = card.getAttribute('data-studio-jump') === studioId;
-      card.classList.toggle('card-active', isCur);
-      const hint = card.querySelector('.eco-jump-hint');
-      if (hint) {
-        hint.textContent = isCur
-          ? (this.lang === 'th' ? '● กำลังแสดง' : '● In View')
-          : (this.lang === 'th' ? 'เลื่อนไปดูหน้านี้ ↑' : 'Scroll to View ↑');
-      }
-    });
+    this.syncStudioSelection(resolvedSpotlightId, studioId, true);
 
     // Smooth scroll into view without mutating URL hash
     if (targetEl) {
       targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  }
+
+  /**
+   * Synchronize active studio indicator across pills and ecosystem cards without hijacking vertical window scroll.
+   */
+  private syncStudioSelection(resolvedSpotlightId: string, cardId: string = resolvedSpotlightId, updateEcoHints: boolean = false) {
+    document.querySelectorAll<HTMLElement>('.studio-nav-pill').forEach(pill => {
+      const isCur = pill.getAttribute('data-studio-id') === resolvedSpotlightId;
+      pill.classList.toggle('active', isCur);
+      pill.setAttribute('aria-selected', String(isCur));
+      if (isCur) {
+        const navWrapper = pill.closest<HTMLElement>('.studio-nav-wrapper');
+        if (
+          navWrapper &&
+          navWrapper.scrollWidth > navWrapper.clientWidth &&
+          typeof navWrapper.scrollTo === 'function'
+        ) {
+          const targetLeft = pill.offsetLeft - (navWrapper.clientWidth - pill.offsetWidth) / 2;
+          navWrapper.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+        }
+      }
+    });
+
+    document.querySelectorAll<HTMLElement>('.ecosystem-card').forEach(card => {
+      const isCur = card.getAttribute('data-studio-jump') === cardId;
+      card.classList.toggle('card-active', isCur);
+      if (updateEcoHints) {
+        const hint = card.querySelector('.eco-jump-hint');
+        if (hint) {
+          hint.textContent = isCur
+            ? (this.lang === 'th' ? '● กำลังแสดง' : '● In View')
+            : (this.lang === 'th' ? 'เลื่อนไปดูหน้านี้ ↑' : 'Scroll to View ↑');
+        }
+      }
+    });
   }
 
   private setupScrollSpy() {
@@ -8302,18 +8317,7 @@ console.log(initializeStudio(pdfStudio));`,
       const id = topCard.target.id.replace('spotlight-', '');
       if (id && id !== this.activeStudioId) {
         this.activeStudioId = id;
-        document.querySelectorAll<HTMLElement>('.studio-nav-pill').forEach(pill => {
-          const isCur = pill.getAttribute('data-studio-id') === id;
-          pill.classList.toggle('active', isCur);
-          pill.setAttribute('aria-selected', String(isCur));
-          if (isCur) {
-            pill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-          }
-        });
-        document.querySelectorAll<HTMLElement>('.ecosystem-card').forEach(card => {
-          const isCur = card.getAttribute('data-studio-jump') === id;
-          card.classList.toggle('card-active', isCur);
-        });
+        this.syncStudioSelection(id);
       }
     }, {
       rootMargin: '-120px 0px -50% 0px',

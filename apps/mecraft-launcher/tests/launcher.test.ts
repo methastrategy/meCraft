@@ -1274,6 +1274,68 @@ describe('meCraft Launcher Core & Catalog Engine', () => {
       expect(comingSoonCard?.querySelector('.coming-soon-image-overlay')).not.toBeNull();
       expect(streamEl.querySelector('.mockup-menubar')).toBeNull();
     });
+
+    it('scrollSpy and scrollToStudio never call scrollIntoView on studio-nav-pill (prevents vertical snap-back)', () => {
+      const { doc } = setupMockDom();
+      doc.body.innerHTML = '<div id="app"></div>';
+
+      let observerCallback: IntersectionObserverCallback | null = null;
+      const origIO = globalThis.IntersectionObserver;
+      class MockIO {
+        constructor(cb: IntersectionObserverCallback) {
+          observerCallback = cb;
+        }
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+        takeRecords() { return []; }
+      }
+      globalThis.IntersectionObserver = MockIO as unknown as typeof IntersectionObserver;
+
+      try {
+        const portal = new MeCraftsPortal();
+        portal.forceDesktopMode = false;
+        (portal as any).render();
+        (portal as any).attachListeners();
+
+        const meidePill = (Array.from(doc.querySelectorAll('.studio-nav-pill')) as HTMLElement[])
+          .find((p: HTMLElement) => p.getAttribute('data-studio-id') === 'meide')!;
+        const comingSoonCard = doc.getElementById('spotlight-coming-soon') as HTMLElement;
+        const meideCard = doc.getElementById('spotlight-meide') as HTMLElement;
+        expect(meidePill).toBeDefined();
+        expect(meideCard).not.toBeNull();
+        expect(comingSoonCard).not.toBeNull();
+
+        const pillScrollSpy = vi.fn();
+        doc.querySelectorAll('.studio-nav-pill').forEach((pill: unknown) => {
+          (pill as HTMLElement).scrollIntoView = pillScrollSpy;
+        });
+
+        const cardScrollSpy = vi.fn();
+        meideCard.scrollIntoView = cardScrollSpy;
+
+        // 1. Trigger ScrollSpy intersection as user scrolls down to meIDE
+        expect(observerCallback).not.toBeNull();
+        observerCallback!([
+          {
+            isIntersecting: true,
+            target: meideCard,
+            boundingClientRect: { top: 40 } as DOMRectReadOnly,
+          } as unknown as IntersectionObserverEntry,
+        ], {} as IntersectionObserver);
+
+        expect(meidePill.classList.contains('active')).toBe(true);
+        expect(meidePill.getAttribute('aria-selected')).toBe('true');
+        expect(pillScrollSpy).not.toHaveBeenCalled();
+
+        // 2. Trigger click/scrollToStudio for meIDE
+        (portal as any).scrollToStudio('meide');
+        expect(pillScrollSpy).not.toHaveBeenCalled();
+        expect(cardScrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+      } finally {
+        globalThis.IntersectionObserver = origIO;
+      }
+    });
   });
 
 });
