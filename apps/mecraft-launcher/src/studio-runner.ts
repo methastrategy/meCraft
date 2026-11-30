@@ -343,6 +343,9 @@ export function detectStudioRoute(): string | null {
     if (typeof window.location.pathname === 'string') {
       const pathname = window.location.pathname.replace(/\/+$/, '').toLowerCase();
       const segments = pathname.split('/').filter(Boolean);
+      if (segments[0] === 'apps') {
+        return null;
+      }
       const lastSegment = segments[segments.length - 1];
 
       if (lastSegment && ALL_STUDIOS.some(s => s.id === lastSegment)) {

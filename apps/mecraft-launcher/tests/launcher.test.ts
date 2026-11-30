@@ -1336,6 +1336,64 @@ describe('meCraft Launcher Core & Catalog Engine', () => {
         globalThis.IntersectionObserver = origIO;
       }
     });
+
+    it('removes action buttons from web portal cards and navigates each card to its dedicated /apps/<id>/ detail page', () => {
+      const { doc, win } = setupMockDom();
+      doc.body.innerHTML = '<div id="app"></div>';
+      delete (win as any).__TAURI_INTERNALS__;
+      delete (globalThis as any).__TAURI_INTERNALS__;
+      win.location.hostname = 'mecrafts.vercel.app';
+      win.location.pathname = '/';
+      win.location.search = '?mode=web';
+      const pushStateSpy = vi.fn((_state: unknown, _title: string, url?: string | URL | null) => {
+        if (typeof url === 'string') {
+          win.location.pathname = url;
+        }
+      });
+      win.history = { pushState: pushStateSpy, replaceState: vi.fn() };
+
+      const portal = new MeCraftsPortal();
+      expect(doc.querySelectorAll('.eco-card-actions').length).toBe(0);
+      expect(doc.querySelectorAll('.eco-btn-web').length).toBe(0);
+      expect(doc.querySelectorAll('.eco-btn-dl').length).toBe(0);
+      expect(doc.querySelectorAll('.eco-btn-detail').length).toBe(0);
+
+      const webGrid = doc.getElementById('web-shared-catalog-grid')!;
+      expect(webGrid).not.toBeNull();
+      expect(webGrid.querySelectorAll('.shared-card-actions').length).toBe(0);
+
+      const ecoCards = Array.from(doc.querySelectorAll('.ecosystem-card')) as HTMLElement[];
+      expect(ecoCards.length).toBe(18);
+
+      // 1. Click active studio card (mePDF Studio) -> /apps/mepdf/ with rich detail sections
+      const mepdfCard = ecoCards.find(c => c.getAttribute('data-ecosystem-card') === 'mepdf')!;
+      expect(mepdfCard).toBeDefined();
+      mepdfCard.click();
+
+      expect(pushStateSpy).toHaveBeenCalledWith({}, '', '/apps/mepdf/');
+      expect(doc.getElementById('detail-product-title')?.textContent).toBe('mePDF Studio');
+      expect(doc.querySelectorAll('.detail-format-pill').length).toBeGreaterThan(0);
+      expect(doc.querySelectorAll('.shared-shortcuts-grid').length).toBe(1);
+
+      // Navigate back to Library home grid
+      const backBtn = doc.querySelector('[data-back-to-library]') as HTMLElement;
+      expect(backBtn).not.toBeNull();
+      backBtn.click();
+      expect(pushStateSpy).toHaveBeenCalledWith({}, '', '/');
+      expect(doc.querySelectorAll('.ecosystem-card').length).toBe(18);
+
+      // 2. Click in-dev studio card (meCAD Studio) -> /apps/mecad/ with in-dev notice & shortcuts
+      const mecadCard = (Array.from(doc.querySelectorAll('.ecosystem-card')) as HTMLElement[])
+        .find(c => c.getAttribute('data-ecosystem-card') === 'mecad')!;
+      expect(mecadCard).toBeDefined();
+      mecadCard.click();
+
+      expect(pushStateSpy).toHaveBeenCalledWith({}, '', '/apps/mecad/');
+      expect(doc.getElementById('detail-product-title')?.textContent).toBe('meCAD Studio');
+      expect(doc.querySelector('.shared-indev-notice')).not.toBeNull();
+      expect(doc.querySelectorAll('.detail-format-pill').length).toBeGreaterThan(0);
+      expect((portal as any)).toBeDefined();
+    });
   });
 
 });

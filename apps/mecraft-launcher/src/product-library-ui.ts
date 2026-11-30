@@ -173,7 +173,7 @@ export function renderCatalogProductCard(
   const imgSrc = product.image || '/branding/mecraft-suite-wide.webp';
 
   return `
-    <article class="shared-product-card status-${product.status} ${shouldBlur ? 'is-blurred-card' : ''}" data-product-id="${esc(product.id)}" data-open-product-detail="${esc(product.id)}" style="--app-accent: ${esc(product.accentColor)}">
+    <article class="shared-product-card status-${product.status} ${shouldBlur ? 'is-blurred-card' : ''} ${!opts.isDesktop ? 'is-web-clickable-card' : ''}" data-product-id="${esc(product.id)}" data-open-product-detail="${esc(product.id)}" ${!opts.isDesktop ? 'tabindex="0"' : ''} style="--app-accent: ${esc(product.accentColor)}">
       <div class="shared-card-media">
         <img src="${esc(imgSrc)}" alt="${esc(product.name)}" loading="lazy" onerror="this.style.display='none'" class="${shouldBlur ? 'is-blurred' : ''}" />
         ${shouldBlur ? `
@@ -188,7 +188,13 @@ export function renderCatalogProductCard(
           <span class="shared-cat-label">${esc(product.categoryLabel[opts.lang])}</span>
           <span class="shared-version-label">v${esc(product.version)}</span>
         </div>
-        <h3 class="shared-card-title">${esc(product.name)}</h3>
+        ${opts.isDesktop ? `
+          <h3 class="shared-card-title">${esc(product.name)}</h3>
+        ` : `
+          <h3 class="shared-card-title">
+            <a href="/apps/${esc(product.id)}/" class="shared-card-title-link" data-product-link="${esc(product.id)}">${esc(product.name)}</a>
+          </h3>
+        `}
         <p class="shared-card-tagline">${esc(product.tagline[opts.lang])}</p>
         <div class="shared-platform-chips" aria-label="${th ? 'แพลตฟอร์มที่รองรับ' : 'Supported platforms'}">
           ${platforms.length > 0
@@ -204,35 +210,28 @@ export function renderCatalogProductCard(
           </div>
         ` : ''}
       </div>
-      <div class="shared-card-actions ${!isCoreApp ? 'is-showcase-only' : ''}">
-        ${!isCoreApp ? `
-          <span class="shared-showcase-pill">
-            ${shouldBlur ? (th ? '🔒 กำลังพัฒนา' : '🔒 In Development') : (th ? '📷 ภาพตัวอย่างโปรแกรม' : '📷 Studio Preview')}
-          </span>
-        ` : opts.isDesktop ? `
-          <button type="button" class="shared-btn-secondary" data-open-product-detail="${esc(product.id)}">
-            ${th ? 'รายละเอียด' : 'Details'}
-          </button>
-          ${installed && (product.id === 'medocs' || product.id === 'medoc') ? `
-            <button type="button" class="shared-btn-primary" data-medoc-action="open">
-              ${th ? 'เปิด meDocs' : 'Open meDocs'}
+      ${opts.isDesktop ? `
+        <div class="shared-card-actions ${!isCoreApp ? 'is-showcase-only' : ''}">
+          ${!isCoreApp ? `
+            <span class="shared-showcase-pill">
+              ${shouldBlur ? (th ? '🔒 กำลังพัฒนา' : '🔒 In Development') : (th ? '📷 ภาพตัวอย่างโปรแกรม' : '📷 Studio Preview')}
+            </span>
+          ` : `
+            <button type="button" class="shared-btn-secondary" data-open-product-detail="${esc(product.id)}">
+              ${th ? 'รายละเอียด' : 'Details'}
             </button>
-          ` : (product.id === 'medocs' || product.id === 'medoc') && winChannel ? `
-            <button type="button" class="shared-btn-primary" data-medoc-action="install">
-              ${th ? 'ติดตั้ง' : 'Install'}
-            </button>
-          ` : ''}
-        ` : `
-          <a href="/apps/${esc(product.id)}/" class="shared-btn-secondary" data-product-link="${esc(product.id)}">
-            ${th ? 'ดูรายละเอียด' : 'Details'}
-          </a>
-          ${winChannel && product.status !== 'in-dev' ? `
-            <a href="${esc(product.id === 'mecraft' ? '/downloads/' : winChannel.url)}" class="shared-btn-primary">
-              ${product.id === 'mecraft' ? (th ? 'ดาวน์โหลดตัวติดตั้ง Windows 64 บิต' : 'Download Windows 64-bit Installer') : (th ? 'ดาวน์โหลด' : 'Download')}
-            </a>
-          ` : ''}
-        `}
-      </div>
+            ${installed && (product.id === 'medocs' || product.id === 'medoc') ? `
+              <button type="button" class="shared-btn-primary" data-medoc-action="open">
+                ${th ? 'เปิด meDocs' : 'Open meDocs'}
+              </button>
+            ` : (product.id === 'medocs' || product.id === 'medoc') && winChannel ? `
+              <button type="button" class="shared-btn-primary" data-medoc-action="install">
+                ${th ? 'ติดตั้ง' : 'Install'}
+              </button>
+            ` : ''}
+          `}
+        </div>
+      ` : ''}
     </article>
   `;
 }
@@ -249,15 +248,27 @@ export function renderProductDetailView(
     meDocError?: boolean;
     meDocProgress?: number | null;
     shareCopied?: boolean;
+    showcaseMeta?: {
+      emblemHtml?: string;
+      industryCounterpart?: string;
+      enginePill?: string;
+      shortcuts?: Array<{ key: string; action: string }>;
+    };
   },
 ): string {
   const th = opts.lang === 'th';
   const clientPlatform = opts.isDesktop ? 'windows' : detectClientPlatform();
   const recommended = getRecommendedChannel(product, clientPlatform);
   const otherChannels = product.channels.filter(c => c !== recommended);
-  const imgSrc = product.image || '/branding/mecraft-suite-wide.webp';
+  const imgSrc =
+    product.id === 'medocs'
+      ? '/branding/preview-medocs.webp'
+      : product.id === 'meide'
+        ? '/branding/preview-meide.webp'
+        : (product.image || '/branding/mecraft-suite-wide.webp');
   const specs = product.specs?.[opts.lang] ?? [];
   const formats = product.supportedFormats ?? [];
+  const shortcuts = opts.showcaseMeta?.shortcuts ?? [];
 
   const renderChannelCard = (ch: CatalogChannel, isRecommended: boolean) => {
     const isDirect = ch.type === 'windows-msi' || ch.type === 'windows-exe' || ch.type === 'android-apk';
@@ -291,6 +302,9 @@ export function renderProductDetailView(
             ${opts.isDesktop ? `
               <span class="shared-pwa-chip">${th ? 'เว็บแอป' : 'Web App'}</span>
             ` : `
+              ${product.id !== 'mecraft' && product.status === 'active' ? `
+                <a href="/${esc(product.id)}/" class="shared-btn-primary">🚀 ${th ? `เปิด ${esc(product.name)} บนเว็บ` : `Open ${esc(product.name)} on Web`}</a>
+              ` : ''}
               <button type="button" class="shared-btn-secondary" data-open-homescreen-guide="true">${th ? 'เพิ่มไปยังหน้าจอโฮม' : 'Add to Home Screen'}</button>
             `}
           ` : opts.isDesktop && (product.id === 'medocs' || product.id === 'medoc') && ch.launcherManaged ? `
@@ -324,7 +338,7 @@ export function renderProductDetailView(
   };
 
   return `
-    <section class="shared-detail-page" aria-labelledby="detail-product-title">
+    <section class="shared-detail-page" aria-labelledby="detail-product-title" style="--detail-accent: ${esc(product.accentColor)}; --detail-glow: ${esc(product.glowColor)};">
       <div class="shared-detail-topbar">
         ${opts.isDesktop ? `
           <button type="button" class="shared-btn-secondary" data-close-product-detail="true">← ${th ? 'กลับคลังผลิตภัณฑ์' : 'Back to Library'}</button>
@@ -346,12 +360,21 @@ export function renderProductDetailView(
           ` : ''}
         </div>
         <div class="shared-detail-summary">
-          <div class="shared-card-meta">
-            <span class="shared-cat-label">${esc(product.categoryLabel[opts.lang])}</span>
-            <span class="shared-status-badge is-${product.status}">${esc(statusLabel(product.status, opts.lang))}</span>
-            <span class="shared-version-label">v${esc(product.version)}</span>
+          <div class="shared-detail-hero-head">
+            ${opts.showcaseMeta?.emblemHtml ? `<div class="shared-detail-emblem" aria-hidden="true">${opts.showcaseMeta.emblemHtml}</div>` : ''}
+            <div class="shared-card-meta">
+              <span class="shared-cat-label">${esc(product.categoryLabel[opts.lang])}</span>
+              <span class="shared-status-badge is-${product.status}">${esc(statusLabel(product.status, opts.lang))}</span>
+              <span class="shared-version-label">v${esc(product.version)}</span>
+            </div>
           </div>
           <h1 id="detail-product-title" class="shared-detail-title">${esc(product.name)}</h1>
+          ${(opts.showcaseMeta?.industryCounterpart || opts.showcaseMeta?.enginePill) ? `
+            <div class="shared-detail-pills">
+              ${opts.showcaseMeta?.industryCounterpart ? `<span class="shared-detail-pill">✦ ${esc(opts.showcaseMeta.industryCounterpart)}</span>` : ''}
+              ${opts.showcaseMeta?.enginePill ? `<span class="shared-detail-pill is-engine">⚡ ${esc(opts.showcaseMeta.enginePill)}</span>` : ''}
+            </div>
+          ` : ''}
           <p class="shared-detail-tagline">${esc(product.tagline[opts.lang])}</p>
           <p class="shared-detail-desc">${esc(product.description[opts.lang])}</p>
           <p class="shared-privacy-note">🔒 ${th ? 'ประมวลผลในเครื่อง 100% · เปิดดูและใช้งานหลักได้โดยไม่ต้องล็อกอิน' : '100% local privacy · No sign-in required to browse or use core tools.'}</p>
@@ -403,6 +426,20 @@ export function renderProductDetailView(
           <h2>${th ? 'รูปแบบไฟล์ที่รองรับ' : 'Supported Formats'}</h2>
           <div class="detail-formats-wrap">
             ${formats.map(f => `<span class="detail-format-pill">.${esc(f)}</span>`).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      ${shortcuts.length > 0 ? `
+        <div class="shared-detail-section">
+          <h2>${th ? 'ปุ่มลัดแป้นพิมพ์ระดับโปร (Keyboard Shortcuts)' : 'Keyboard Shortcuts'}</h2>
+          <div class="shared-shortcuts-grid">
+            ${shortcuts.map(sc => `
+              <div class="detail-shortcut-row">
+                <kbd class="detail-kbd">${esc(sc.key)}</kbd>
+                <span class="detail-action">${esc(sc.action)}</span>
+              </div>
+            `).join('')}
           </div>
         </div>
       ` : ''}

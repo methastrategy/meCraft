@@ -1638,7 +1638,7 @@ function getAppIcon(iconOrId: string, color: string = '#d4af37'): string {
     rea: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.6"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
   };
   const fallbackSvg = icons[svgKey] ?? icons[iconOrId] ?? icons['doc'];
-  return `<span class="app-emblem-wrap"><img src="./branding/${brandKey}.png" class="app-3d-emblem" alt="${brandKey}" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}" /><span class="app-icon-svg-fallback" style="display:none;align-items:center;justify-content:center;">${fallbackSvg}</span></span>`;
+  return `<span class="app-emblem-wrap"><img src="/branding/${brandKey}.png" class="app-3d-emblem" alt="${brandKey}" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}" /><span class="app-icon-svg-fallback" style="display:none;align-items:center;justify-content:center;">${fallbackSvg}</span></span>`;
 }
 
 // ─── Sanitization ───────────────────────────────────────────────────────────
@@ -1917,6 +1917,7 @@ class MeCraftsPortal {
   private installedOnlyFilter = false;
   public libraryTab: 'all' | 'installed' | 'available' | 'upcoming' = 'all';
   private selectedProductId: string | null = null;
+  private savedPortalScrollY = 0;
   private isHomeScreenGuideOpen = false;
   private shareLinkCopied = false;
   public forceDesktopMode: boolean | null = null;
@@ -2071,6 +2072,11 @@ console.log(initializeStudio(pdfStudio));`,
     this.appEl = document.getElementById('app')!;
     if (typeof document !== 'undefined') {
       document.title = 'meCrafts';
+    }
+    if (!this.bridge.isTauri() && typeof window !== 'undefined' && window.location?.search) {
+      const modeParam = new URLSearchParams(window.location.search).get('mode');
+      if (modeParam === 'web') this.forceDesktopMode = false;
+      else if (modeParam === 'desktop') this.forceDesktopMode = true;
     }
     this.cleanUrlHash();
 
@@ -3070,6 +3076,7 @@ console.log(initializeStudio(pdfStudio));`,
               lang: this.lang,
               isDesktop: false,
               shareCopied: this.shareLinkCopied,
+              showcaseMeta: this.buildShowcaseMeta(selectedProduct.id),
             }) : `
               <section class="shared-detail-page">
                 <a href="/" class="shared-btn-secondary" data-back-to-library="true">← ${this.lang === 'th' ? 'กลับคลังผลิตภัณฑ์' : 'Back to Library'}</a>
@@ -3096,6 +3103,73 @@ console.log(initializeStudio(pdfStudio));`,
           ${renderHomeScreenGuideModal(this.isHomeScreenGuideOpen, this.lang)}
         `;
       }
+  }
+
+  private buildShowcaseMeta(productId: string) {
+    const normalizedId = productId === 'medoc' ? 'medocs' : productId;
+    const app =
+      SHOWCASE_APPS.find(a => a.id === normalizedId || (a.id === 'medocs' && productId === 'medoc')) ??
+      SPOTLIGHT_SHOWCASE_ITEMS.find(a => a.id === normalizedId || (a.id === 'medocs' && productId === 'medoc'));
+    if (!app) {
+      return productId === 'mecraft'
+        ? { emblemHtml: getAppIcon('mecraft', '#c5a45e') }
+        : undefined;
+    }
+    return {
+      emblemHtml: getAppIcon(app.id, app.accentColor),
+      industryCounterpart: app.industryCounterpart?.[this.lang],
+      enginePill: app.enginePill?.[this.lang],
+      shortcuts: app.shortcuts?.map(sc => ({
+        key: sc.key,
+        action: sc.action[this.lang],
+      })),
+    };
+  }
+
+  private openProductDetail(rawId: string): void {
+    const id = rawId === 'medoc' ? 'medocs' : rawId;
+    if (!id) return;
+    if (!this.selectedProductId && typeof window !== 'undefined') {
+      this.savedPortalScrollY = window.scrollY || 0;
+    }
+    this.selectedProductId = id;
+    this.shareLinkCopied = false;
+    if (!this.isDesktopMode() && typeof window !== 'undefined') {
+      const targetPath = `/apps/${id}/`;
+      if (window.location?.pathname !== targetPath) {
+        window.history?.pushState?.({}, '', targetPath);
+      }
+      if (typeof document !== 'undefined') {
+        const product = this.catalogProducts.find(p => p.id === id);
+        if (product) {
+          document.title = `${product.name} — meCrafts`;
+        }
+      }
+      window.scrollTo?.({ top: 0, behavior: 'smooth' });
+    }
+    this.render();
+    this.attachListeners();
+  }
+
+  private closeProductDetailToHome(targetHash?: string): void {
+    this.selectedProductId = null;
+    this.shareLinkCopied = false;
+    if (typeof window !== 'undefined' && window.history) {
+      window.history.pushState({}, '', targetHash ? `/${targetHash}` : '/');
+    }
+    if (typeof document !== 'undefined') {
+      document.title = 'meCrafts';
+    }
+    this.render();
+    this.attachListeners();
+    if (targetHash && typeof document !== 'undefined') {
+      const el = document.querySelector(targetHash);
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    } else if (typeof window !== 'undefined') {
+      window.scrollTo?.({ top: this.savedPortalScrollY, behavior: 'instant' as ScrollBehavior });
+    }
   }
 
   private renderTitlebar(): string {
@@ -3198,6 +3272,7 @@ console.log(initializeStudio(pdfStudio));`,
           meDocMessage: this.meDocMessage,
           meDocError: this.meDocError,
           meDocProgress: this.meDocProgress,
+          showcaseMeta: this.buildShowcaseMeta(product.id),
         })}</div>`;
       }
     }
@@ -4265,7 +4340,7 @@ console.log(initializeStudio(pdfStudio));`,
       <div class="auth-gate-card">
         <div class="auth-brand">
           <div class="auth-brand-emblem" aria-hidden="true">
-            <img src="./branding/mecraft-suite.png" class="auth-brand-img" alt="meCrafts" />
+            <img src="/branding/mecraft-suite.png" class="auth-brand-img" alt="meCrafts" />
           </div>
           <h1 class="auth-title">meCraft Studio</h1>
           <p class="auth-subtitle">${this.lang === 'en' ? 'Creative & Document Workstation Suite' : 'ศูนย์กลางชุดโปรแกรมสร้างสรรค์และเอกสาร'}</p>
@@ -4552,7 +4627,7 @@ console.log(initializeStudio(pdfStudio));`,
         <button type="button" class="auth-modal-close" id="btn-close-auth-modal" aria-label="Close dialog">✕</button>
         <div class="auth-brand">
           <div class="auth-brand-emblem" aria-hidden="true">
-            <img src="./branding/mecraft-suite.png" class="auth-brand-img" alt="meCrafts" />
+            <img src="/branding/mecraft-suite.png" class="auth-brand-img" alt="meCrafts" />
           </div>
           <h2 class="auth-title" id="modal-auth-title">${this.t.authModalTitle}</h2>
           <p class="auth-subtitle">${isTh ? 'เข้าสู่ระบบด้วยบัญชี Google เพื่อซิงค์สิทธิ์และใบอนุญาตโปรแกรม' : 'Sign in with Google to synchronize your licenses and cloud entitlements.'}</p>
@@ -4630,7 +4705,7 @@ console.log(initializeStudio(pdfStudio));`,
         <button type="button" class="auth-modal-close" id="btn-close-auth-modal" aria-label="Close dialog">✕</button>
         <div class="auth-brand">
           <div class="auth-brand-emblem" aria-hidden="true">
-            <img src="./branding/mecraft-suite.png" class="auth-brand-img" alt="meCrafts" />
+            <img src="/branding/mecraft-suite.png" class="auth-brand-img" alt="meCrafts" />
           </div>
           <h2 class="auth-title" id="modal-auth-title">
             ${isOtp ? (isTh ? 'ยืนยันรหัสความปลอดภัย OTP' : 'Verify Security OTP') : this.t.authModalTitle}
@@ -5883,7 +5958,7 @@ console.log(initializeStudio(pdfStudio));`,
       <div class="portal-header-inner">
         <a class="portal-brand" href="/" aria-label="meCrafts home">
           <div class="portal-brand-emblem" aria-hidden="true">
-            <img src="./branding/mecraft-suite.png" class="portal-brand-img" alt="meCrafts" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}" />
+            <img src="/branding/mecraft-suite.png" class="portal-brand-img" alt="meCrafts" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-flex';}" />
             <svg width="32" height="32" viewBox="0 0 32 32" fill="none" class="portal-brand-fallback" style="display:none;">
               <defs>
                 <linearGradient id="emblem-g" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
@@ -6247,17 +6322,18 @@ console.log(initializeStudio(pdfStudio));`,
     </article>`;
   }
 
-  private renderEcosystemCard(app: ShowcaseApp, isActive: boolean): string {
+  private renderEcosystemCard(app: ShowcaseApp, _isActive: boolean): string {
     const isAppActive = app.status === 'active';
     const catLabel = app.categoryLabel[this.lang];
     const tagline = app.tagline[this.lang];
 
     return `
-    <div
-      class="ecosystem-card ${isActive ? 'card-active' : ''} ${isAppActive ? 'card-status-active' : 'card-status-indev'}"
-      data-studio-jump="${app.id}"
-      role="region"
-      aria-label="${app.name}"
+    <a
+      href="/apps/${escapeHtml(app.id)}/"
+      class="ecosystem-card ${isAppActive ? 'card-status-active' : 'card-status-indev'}"
+      data-ecosystem-card="${escapeHtml(app.id)}"
+      role="listitem"
+      aria-label="${escapeHtml(app.name)}"
       style="--card-accent: ${app.accentColor}; --card-glow: ${app.glowColor};"
     >
       <div class="eco-card-top">
@@ -6273,7 +6349,10 @@ console.log(initializeStudio(pdfStudio));`,
       <div class="eco-card-body">
         <div class="eco-card-title-row">
           <h4 class="eco-card-name">${app.name}</h4>
-          <span class="eco-version">${app.version}</span>
+          <span class="eco-card-title-meta">
+            <span class="eco-version">${app.version}</span>
+            <span class="eco-card-arrow" aria-hidden="true">↗</span>
+          </span>
         </div>
         ${app.industryCounterpart ? `
           <div class="eco-counterpart-chip" title="Alternative to ${app.industryCounterpart.en}">
@@ -6292,20 +6371,7 @@ console.log(initializeStudio(pdfStudio));`,
           `).join('')}
         </div>
       </div>
-
-      <!-- High-Impact Dual Action Buttons matching getartcraft.com -->
-      <div class="eco-card-actions">
-        <button type="button" class="eco-btn-web" data-launch-web-studio="${app.id}" title="${this.lang === 'th' ? `เปิด ${app.name} บนเบราว์เซอร์` : `Launch ${app.name} in Web Browser`}">
-          <span>🚀 ${this.lang === 'th' ? 'เปิดบนเว็บ' : 'Open Web'}</span>
-        </button>
-        <a href="${SUITE_DOWNLOAD_URL}" class="eco-btn-dl" title="${this.lang === 'th' ? 'รับผ่าน meCraft' : 'Get via meCraft'}">
-          <span>meCraft</span>
-        </a>
-        <button type="button" class="eco-btn-detail" data-open-detail-modal="${app.id}" title="${this.lang === 'th' ? 'ดูสเปกและคีย์ลัด' : 'View Specifications & Shortcuts'}">
-          <span>ℹ️</span>
-        </button>
-      </div>
-    </div>`;
+    </a>`;
   }
 
   private renderStudioDetailModal(): string {
@@ -6587,7 +6653,7 @@ console.log(initializeStudio(pdfStudio));`,
           <div class="manifesto-col manifesto-col-good" role="columnheader">
             <div class="manifesto-col-head">
               <span class="manifesto-col-icon manifesto-seal-icon" aria-hidden="true">
-                <img src="./branding/privacy-seal.png" class="manifesto-seal-img" alt="100% In-Device Privacy Seal" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-block';}" />
+                <img src="/branding/privacy-seal.png" class="manifesto-seal-img" alt="100% In-Device Privacy Seal" onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='inline-block';}" />
                 <span class="manifesto-seal-fallback" style="display:none;">🔒</span>
               </span>
               <h3>${this.t.col2Title}</h3>
@@ -6634,7 +6700,7 @@ console.log(initializeStudio(pdfStudio));`,
         </div>
         <div class="specs-cta-row">
           <div class="specs-box-showcase">
-            <img src="./branding/suite-installer-box.png" class="specs-box-img" alt="meCraft Suite Windows Package" loading="lazy" />
+            <img src="/branding/suite-installer-box.png" class="specs-box-img" alt="meCraft Suite Windows Package" loading="lazy" />
             <div class="specs-box-desc">
               <h4>${this.lang === 'th' ? 'meCraft Installer สำหรับ Windows 11 / 10' : 'meCraft Installer for Windows 11 / 10'}</h4>
               <p>${this.lang === 'th' ? 'ติดตั้ง meCraft Launcher แล้วเลือกแอปที่พร้อมใช้งานจาก Library' : 'Install the meCraft Launcher, then choose available apps from its Library.'}</p>
@@ -6836,13 +6902,30 @@ console.log(initializeStudio(pdfStudio));`,
       link.addEventListener('click', e => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        this.selectedProductId = null;
-        this.shareLinkCopied = false;
-        if (typeof window !== 'undefined' && window.history) {
-          window.history.pushState({}, '', '/');
+        this.closeProductDetailToHome();
+      });
+    });
+
+    document.querySelectorAll<HTMLAnchorElement>('.portal-brand').forEach(link => {
+      link.addEventListener('click', e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (this.selectedProductId !== null) {
+          e.preventDefault();
+          this.savedPortalScrollY = 0;
+          this.closeProductDetailToHome();
         }
-        this.render();
-        this.attachListeners();
+      });
+    });
+
+    document.querySelectorAll<HTMLAnchorElement>('.portal-nav-link').forEach(link => {
+      link.addEventListener('click', e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const href = link.getAttribute('href') || '';
+        if (this.selectedProductId !== null && (href === '/' || href.startsWith('/#'))) {
+          e.preventDefault();
+          const hash = href.startsWith('/#') ? href.slice(1) : undefined;
+          this.closeProductDetailToHome(hash);
+        }
       });
     });
 
@@ -7625,29 +7708,38 @@ console.log(initializeStudio(pdfStudio));`,
       link.addEventListener('click', e => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
+        e.stopPropagation();
         const id = link.dataset?.productLink ?? link.getAttribute('data-product-link');
         if (!id) return;
-        this.selectedProductId = id;
-        this.shareLinkCopied = false;
-        if (typeof window !== 'undefined' && window.history) {
-          window.history.pushState({}, '', `/apps/${id}/`);
-          window.scrollTo?.({ top: 0, behavior: 'smooth' });
-        }
-        this.render();
-        this.attachListeners();
+        this.openProductDetail(id);
       });
     });
 
     root.querySelectorAll<HTMLElement>('[data-open-product-detail]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      const openCard = (e: Event) => {
         const target = e.target as HTMLElement;
-        if (target.closest('[data-medoc-action]') || target.closest('a')) {
+        if (target?.closest?.('[data-medoc-action]') || target?.closest?.('a')) {
           return;
         }
-        this.selectedProductId = btn.dataset?.openProductDetail ?? btn.getAttribute('data-open-product-detail') ?? null;
-        this.render();
-        this.attachListeners();
-      });
+        const id = btn.dataset?.openProductDetail ?? btn.getAttribute('data-open-product-detail') ?? null;
+        if (!id) return;
+        if (this.isDesktopMode()) {
+          this.selectedProductId = id;
+          this.render();
+          this.attachListeners();
+        } else {
+          this.openProductDetail(id);
+        }
+      };
+      btn.addEventListener('click', openCard);
+      if (!this.isDesktopMode()) {
+        btn.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openCard(e);
+          }
+        });
+      }
     });
 
     root.querySelectorAll<HTMLButtonElement>('[data-open-web-url]').forEach(btn => {
@@ -8209,18 +8301,13 @@ console.log(initializeStudio(pdfStudio));`,
   }
 
   private bindEcosystemCardListeners() {
-    document.querySelectorAll<HTMLElement>('.ecosystem-card[data-studio-jump]').forEach(card => {
-      const onJump = (e: Event) => {
+    document.querySelectorAll<HTMLAnchorElement>('[data-ecosystem-card]').forEach(card => {
+      card.addEventListener('click', (e: MouseEvent) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        const studioId = card.getAttribute('data-studio-jump');
+        const studioId = card.getAttribute('data-ecosystem-card');
         if (studioId) {
-          this.scrollToStudio(studioId);
-        }
-      };
-      card.addEventListener('click', onJump);
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          onJump(e);
+          this.openProductDetail(studioId);
         }
       });
     });
@@ -8254,7 +8341,7 @@ console.log(initializeStudio(pdfStudio));`,
     this.activeStudioId = resolvedSpotlightId;
     const targetEl = document.getElementById(`spotlight-${resolvedSpotlightId}`);
 
-    this.syncStudioSelection(resolvedSpotlightId, studioId, true);
+    this.syncStudioSelection(resolvedSpotlightId);
 
     // Smooth scroll into view without mutating URL hash
     if (targetEl) {
@@ -8263,9 +8350,9 @@ console.log(initializeStudio(pdfStudio));`,
   }
 
   /**
-   * Synchronize active studio indicator across pills and ecosystem cards without hijacking vertical window scroll.
+   * Synchronize active studio indicator across pills without hijacking vertical window scroll.
    */
-  private syncStudioSelection(resolvedSpotlightId: string, cardId: string = resolvedSpotlightId, updateEcoHints: boolean = false) {
+  private syncStudioSelection(resolvedSpotlightId: string) {
     document.querySelectorAll<HTMLElement>('.studio-nav-pill').forEach(pill => {
       const isCur = pill.getAttribute('data-studio-id') === resolvedSpotlightId;
       pill.classList.toggle('active', isCur);
@@ -8279,19 +8366,6 @@ console.log(initializeStudio(pdfStudio));`,
         ) {
           const targetLeft = pill.offsetLeft - (navWrapper.clientWidth - pill.offsetWidth) / 2;
           navWrapper.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
-        }
-      }
-    });
-
-    document.querySelectorAll<HTMLElement>('.ecosystem-card').forEach(card => {
-      const isCur = card.getAttribute('data-studio-jump') === cardId;
-      card.classList.toggle('card-active', isCur);
-      if (updateEcoHints) {
-        const hint = card.querySelector('.eco-jump-hint');
-        if (hint) {
-          hint.textContent = isCur
-            ? (this.lang === 'th' ? '● กำลังแสดง' : '● In View')
-            : (this.lang === 'th' ? 'เลื่อนไปดูหน้านี้ ↑' : 'Scroll to View ↑');
         }
       }
     });
