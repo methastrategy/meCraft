@@ -68,14 +68,17 @@ describe('meDoc Studio — VaultManager', () => {
     expect(memoDoc.name).toBe('บันทึกข้อความ.md');
     expect(memoDoc.content).toContain('บันทึกข้อความ');
     expect(memoDoc.content).toContain('ส่วนราชการ:');
+    expect(memoDoc.content).toContain('[ชื่อผู้ลงนาม]');
 
     const letterDoc = vault.createDocumentFromTemplate('letter');
     expect(letterDoc.name).toBe('หนังสือภายนอก.md');
     expect(letterDoc.content).toContain('ครุฑ');
+    expect(letterDoc.content).toContain('[ชื่อผู้ลงนาม]');
 
     const meetingDoc = vault.createDocumentFromTemplate('meeting');
     expect(meetingDoc.name).toBe('รายงานการประชุม.md');
     expect(meetingDoc.content).toContain('รายงานการประชุม');
+    expect(meetingDoc.content).toContain('[ชื่อประธาน]');
   });
 
   it('creates an autosave recovery snapshot on document edit and restores from it', () => {
@@ -114,6 +117,26 @@ describe('meDoc Studio — VaultManager', () => {
 
     vault.markSaved(doc.id);
     expect(vault.getRecoverySnapshot(doc.id)).toBeNull();
+  });
+
+  it('backs up a DOCX layout and header/footer without sharing the original file destination', () => {
+    const source = vault.createDocument('รายงาน.docx', '<p>เนื้อหา</p>');
+    source.path = 'C:/Documents/report.docx';
+    vault.updateDocumentHeaderFooter(source.id, '<p>ส่วนหัว</p>', '<p>ส่วนท้าย</p>');
+    vault.updateDocumentLayout(source.id, { margin: 'wide', orientation: 'landscape' });
+
+    const copy = vault.backupDocument(source.id);
+    expect(copy).toMatchObject({
+      name: 'รายงาน.bak.docx',
+      format: 'docx',
+      content: source.content,
+      headerHtml: source.headerHtml,
+      footerHtml: source.footerHtml,
+      margin: 'wide',
+      orientation: 'landscape',
+    });
+    expect(copy?.path).toBeUndefined();
+    expect(copy?.id).not.toBe(source.id);
   });
 
   it('merges localStorage snapshots with in-memory snapshots in getAllRecoverySnapshots', () => {

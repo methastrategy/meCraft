@@ -136,6 +136,8 @@ flowchart LR
 
 ### meDoc — แผนยกระดับเป็นโปรแกรมเอกสาร (ตรวจ 28 พ.ย. 2026 · อัปเดตสถานะ 30 พ.ย. 2026)
 
+อ้างอิง [แนวทางเครื่องมือและพื้นที่เอกสาร meDocs](medocs-workspace-guidance.md) สำหรับการตรวจเทียบ Word บนเว็บ โทเคน พฤติกรรมเครื่องมือ และเกณฑ์รับของงานถัดไป
+
 > **สถานะล่าสุด (30 พ.ย. 2026):** `apps/medocs` ได้พัฒนาข้ามฐาน `<textarea>` เดิมในบ้านเสร็จสมบูรณ์แล้วผ่าน Phase 1–4 (`WriterApp` แยกโมดูล + `DocxXmlParser`/`DocxXmlBuilder` แบบ XML Tree + `HtmlSanitizer` + `ThaiWordBreaker` + `Precision Paper Studio` UI, ผ่านเทสต์ `123/123` ข้อ) จึง **ไม่จำเป็นต้องฟอร์ก WordCraft alpha สำหรับรุ่นแรก** และปรับทิศทางต่อไปเป็น **Dual Desktop (Windows Tauri) + Standalone Web (`medocument.vercel.app` ด้วยวิธี Method A จาก Monorepo เดิม)** ผ่าน Phase 5–7 (Web File System Access `Ctrl+S`, Standalone Offline PWA, Vercel config, Multi-Page A4 แยกแผ่น, และ Embedded Thai PDF). ตารางและบันทึกด้านล่างคงไว้เป็นประวัติผลเปรียบเทียบฐานเดิมเมื่อ 28 พ.ย. 2026.
 
 **เป้าหมาย:** ผู้ใช้เปิด สร้าง แก้ไข บันทึก และส่งเอกสาร `.docx` และ PDF ภาษาไทยได้จากหน้ากระดาษแบบเห็นผลทันที; `.md` เดิมยังเปิดและส่งออกได้ งานทั่วไปต้องทำได้โดยไม่ต้องเห็น Markdown syntax. Microsoft Word ใช้เป็นเกณฑ์ความคุ้นเคยของงาน ไม่คัดลอกชื่อ โลโก้ ไอคอน หรือหน้าตาเฉพาะของ Microsoft.

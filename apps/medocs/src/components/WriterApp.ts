@@ -7,6 +7,8 @@
 import { VaultManager, VaultDocument } from '../engines/VaultManager.js';
 import { renderMarkdown, computeDocumentStats, escapeHtml } from '../engines/MarkdownEngine.js';
 import { hasThaiOrNonWinAnsi, printDocument } from '../engines/PdfExporter.js';
+import { loadPaperFonts, renderPaperPages, watchPaperImages, type PaperContent } from '../engines/PaperPages.js';
+import { isPageNumberStart, MAX_PAGE_NUMBER_START } from '../engines/PageNumbering.js';
 import { exportHtmlToDocx, parseDocxPackage } from '../engines/DocxEngine.js';
 import { sanitizeDocumentHtml, toggleThaiNumeralsInHtml } from '../engines/HtmlSanitizer.js';
 import { applyThaiWordBreaksToHtml } from '../engines/ThaiWordBreaker.js';
@@ -55,6 +57,9 @@ export class WriterApp {
   private sidebarTab: SidebarTabId = 'files';
   private activeRibbonTab: RibbonTabId = 'home';
   private saveInProgress = false;
+  private pdfInProgress = false;
+  private visiblePageIndex = 0;
+  private pageScrollFrame: number | null = null;
   private fitWidth = true;
   private paperResize?: ResizeObserver;
   private importFromHub = false;
@@ -78,6 +83,7 @@ export class WriterApp {
   private textareaEl!: HTMLTextAreaElement;
   private paperPageEl!: HTMLElement;
   private paperSheetEl!: HTMLElement;
+  private paperPagesEl!: HTMLElement;
   private paperHeaderEl!: HTMLElement;
   private paperFooterEl!: HTMLElement;
   private gutterEl!: HTMLElement;
@@ -108,6 +114,7 @@ export class WriterApp {
       const p = new URLSearchParams(window.location.search);
       if (p.get('mode') === 'split') this.viewMode = 'split';
       else if (p.get('mode') === 'preview') this.viewMode = 'preview';
+      else if (p.get('mode') === 'pages') this.viewMode = 'pages';
       if (p.get('zen') === 'true') this.zenMode = true;
       if (p.get('tab') === 'toc') this.sidebarTab = 'toc';
     }
@@ -187,6 +194,7 @@ export class WriterApp {
                   <div class="medoc-paper-page" id="medoc-paper-page" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="เนื้อหาเอกสารหน้ากระดาษ A4"></div>
                   <div class="medoc-paper-footer" contenteditable="true" data-placeholder="ส่วนท้ายกระดาษ (หมายเลขหน้า/ข้อความท้าย)"></div>
                 </div>
+                <div class="medoc-a4-stack" id="medoc-a4-pages" aria-label="ตัวอย่างหน้ากระดาษ A4" hidden></div>
               </div>
             </div>
             <div class="medoc-markdown-split-pane" id="medoc-markdown-split-pane" hidden>
@@ -200,7 +208,12 @@ export class WriterApp {
         </div>
         <footer class="medoc-statusbar" id="medoc-statusbar">
           <div class="medoc-status-left">
-            <span class="medoc-status-item" id="status-page-count">กระดาษ A4</span>
+            <button type="button" class="medoc-status-control" id="btn-a4-view" aria-controls="medoc-paper-canvas">แยกแผ่น A4</button>
+            <div class="medoc-page-navigation" role="group" aria-label="หน้ากระดาษ">
+              <button type="button" class="medoc-status-control" id="btn-previous-a4" aria-label="หน้าก่อนหน้า" hidden disabled>‹</button>
+              <span class="medoc-status-item" id="status-page-count">A4 · ประมาณ 1 หน้า</span>
+              <button type="button" class="medoc-status-control" id="btn-next-a4" aria-label="หน้าถัดไป" hidden disabled>›</button>
+            </div>
             <span class="medoc-status-item" id="status-word-count">0 คำ</span>
             <span class="medoc-status-item" id="status-char-count">0 ตัวอักษร</span>
             <span class="medoc-status-item" id="status-reading-time">~0 นาที</span>
@@ -225,6 +238,7 @@ export class WriterApp {
     this.textareaEl = this.query<HTMLTextAreaElement>('#medoc-textarea')!;
     this.paperPageEl = this.query('#medoc-paper-page')!;
     this.paperSheetEl = this.query('#medoc-paper-sheet')!;
+    this.paperPagesEl = this.query('#medoc-a4-pages')!;
     this.paperHeaderEl = this.query('.medoc-paper-header')!;
     this.paperFooterEl = this.query('.medoc-paper-footer')!;
     this.gutterEl = this.query('#medoc-gutter')!;
@@ -305,10 +319,24 @@ export class WriterApp {
     if (typeof window !== 'undefined') window.addEventListener?.('keydown', this.boundKeydown);
     if (typeof document !== 'undefined') document.addEventListener?.('selectionchange', this.boundSelectionChange);
 
-    this.container.querySelectorAll<HTMLButtonElement>('.medoc-ribbon-tab').forEach(tab => {
+    const tabs = Array.from(this.container.querySelectorAll<HTMLButtonElement>('.medoc-ribbon-tab'));
+    tabs.forEach((tab, index) => {
       tab.addEventListener('click', () => {
         const targetTab = (tab.dataset?.tab || tab.getAttribute?.('data-tab')) as RibbonTabId;
-        if (targetTab) this.setRibbonTab(targetTab);
+        if (targetTab) {
+          this.setRibbonTab(targetTab);
+          if (this.ribbonToolbar.isCompact()) this.ribbonToolbar.toggleCompact(this.shellEl, this.query('#btn-ribbon-compact'), false);
+        }
+      });
+      tab.addEventListener('keydown', event => {
+        const next = event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+          : event.key === 'ArrowRight' ? (index + 1) % tabs.length
+            : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : undefined;
+        if (next === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        const target = tabs[next];
+        this.setRibbonTab(target.getAttribute('data-tab') as RibbonTabId);
+        target.focus();
       });
     });
     this.container.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(btn => {
@@ -317,12 +345,29 @@ export class WriterApp {
         if (mode) this.setViewMode(mode);
       });
     });
-    this.container.querySelector('.medoc-file-menu')?.addEventListener('click', event => {
-      if ((event.target as HTMLElement).closest('button')) {
-        const menu = this.container.querySelector<HTMLDetailsElement>('.medoc-file-menu');
-        if (menu) menu.open = false;
+    const fileMenu = this.query<HTMLDetailsElement>('.medoc-file-menu');
+    fileMenu?.addEventListener('click', event => {
+      if ((event.target as Element).closest?.('.medoc-file-actions button')) {
+        const focused = document.activeElement;
+        const keepFocus = !focused || focused === document.body || fileMenu.contains(focused);
+        fileMenu.open = false;
+        if (keepFocus) this.query('#btn-file-menu')?.focus();
       }
     });
+    fileMenu?.addEventListener('focusout', event => {
+      if (event.relatedTarget && !fileMenu.contains(event.relatedTarget as Node)) fileMenu.open = false;
+    });
+    this.shellEl.addEventListener('pointerdown', event => {
+      if (fileMenu?.open && !fileMenu.contains(event.target as Node)) fileMenu.open = false;
+    });
+
+    this.query('#medoc-paper-canvas')?.addEventListener('scroll', () => {
+      if (this.viewMode !== 'pages' || this.pageScrollFrame !== null) return;
+      this.pageScrollFrame = window.requestAnimationFrame(() => {
+        this.pageScrollFrame = null;
+        this.updateVisiblePaperPage();
+      });
+    }, { passive: true });
 
     this.query<HTMLSelectElement>('#sel-font-family')?.addEventListener('change', e =>
       this.execFormat('fontName', (e.target as HTMLSelectElement).value)
@@ -341,6 +386,8 @@ export class WriterApp {
       if (files?.length) await this.openDocumentFile(() => files[0]);
       this.fileInputEl.value = '';
     });
+    this.query('#page-numbering-enabled')?.addEventListener('change', () => this.syncPageNumberingInputs());
+    this.query('#page-numbering-start')?.addEventListener('input', () => this.showPageNumberingError(false));
 
     for (const [id, cmd, val] of FORMAT_COMMANDS) {
       this.query(`#${id}`)?.addEventListener('click', () => this.execFormat(cmd, val ?? ''));
@@ -349,14 +396,16 @@ export class WriterApp {
       'btn-start-hub': () => this.openStartHub(),
       'btn-menu-open': () => this.triggerFilePicker(),
       'btn-menu-save-as': () => void this.saveCurrentDocument(true),
+      'btn-menu-export-pdf': () => void this.exportPdf(),
+      'btn-menu-print': () => printDocument(),
       'btn-top-save': () => void this.saveCurrentDocument(),
       'btn-top-export-docx': () => void this.exportDocx(),
-      'btn-top-print': () => printDocument(),
+      'btn-top-pdf': () => void this.exportPdf(),
       'btn-new-doc': () => this.createNewDocument(),
       'btn-toggle-sidebar': () => this.toggleSidebar(),
       'btn-undo': () => this.execFormat('undo'),
       'btn-redo': () => this.execFormat('redo'),
-      'btn-find-replace': () => (this.findReplaceBar.isOpen() ? this.findReplaceBar.close() : this.findReplaceBar.open()),
+      'btn-find-replace': () => (this.findReplaceBar.isOpen() ? this.findReplaceBar.close() : this.openFindReplace()),
       'btn-ribbon-compact': () => this.ribbonToolbar.toggleCompact(this.shellEl, this.query('#btn-ribbon-compact')),
       'btn-font-grow': () => this.stepPaperFontSize(2),
       'btn-font-shrink': () => this.stepPaperFontSize(-2),
@@ -385,6 +434,10 @@ export class WriterApp {
       'btn-ins-pagebreak': () => this.insertHtmlAtSelection(
         '<div class="medoc-page-break" data-page-break="true" style="page-break-after: always; border-top: 2px dashed #9ca3af; margin: 24px 0; text-align: center; color: #6b7280; font-size: 11px;">[ตัวแบ่งหน้ากระดาษ A4]</div><p><br></p>'
       ),
+      'btn-page-numbering': () => this.openPageNumbering(),
+      'btn-close-page-numbering': () => this.modalManager.hideDialog(this.query('#page-numbering-modal')),
+      'btn-cancel-page-numbering': () => this.modalManager.hideDialog(this.query('#page-numbering-modal')),
+      'btn-apply-page-numbering': () => this.applyPageNumbering(),
       'btn-ins-hr': () => this.insertHtmlAtSelection('<hr style="border: none; border-top: 1px solid #d1d5db; margin: 16px 0;" /><p><br></p>'),
       'btn-ins-mermaid': () => this.insertHtmlAtSelection(
         '<div class="mermaid" style="background: #f8fafc; padding: 12px; margin: 12px 0; border: 1px solid #e2e8f0; border-radius: 6px;">flowchart TD\n  A[เริ่มต้น] --> B[ประมวลผล]\n  B --> C[เสร็จสิ้น]</div><p><br></p>'
@@ -412,7 +465,7 @@ export class WriterApp {
         const backup = this.vault.backupDocument(this.activeDoc.id);
         if (backup) {
           this.renderSidebar();
-          this.modalManager.showToast(`สำรองเอกสารเรียบร้อยแล้ว: ${backup.name}`, 'success');
+          this.modalManager.showToast(`สำรองไว้ในคลังแล้ว · ${backup.name}`, 'success');
         }
       },
       'btn-ribbon-zen': () => this.toggleZenMode(),
@@ -425,9 +478,17 @@ export class WriterApp {
       'btn-zoom-150': () => this.setZoom(1.5),
       'btn-zoom-out': () => this.setZoom(this.zoomLevel - 0.1),
       'btn-zoom-in': () => this.setZoom(this.zoomLevel + 0.1),
+      'btn-a4-view': () => {
+        const editing = this.viewMode === 'pages';
+        this.setViewMode(editing ? 'page' : 'pages');
+        if (editing) this.paperPageEl.focus();
+      },
+      'btn-previous-a4': () => this.movePaperPage(-1),
+      'btn-next-a4': () => this.movePaperPage(1),
       'btn-export-docx': () => void this.exportDocx(),
       'btn-export-md': () => this.vault.exportMarkdownFile(this.activeDoc),
       'btn-export-print': () => printDocument(),
+      'btn-export-pdf': () => void this.exportPdf(),
       'tab-toc': () => { this.sidebarTab = 'toc'; this.renderSidebar(); },
       'tab-files': () => { this.sidebarTab = 'files'; this.renderSidebar(); },
       'hub-recovery': () => this.openRecoveryJournal(),
@@ -453,12 +514,22 @@ export class WriterApp {
   }
 
   private handleWindowKeydown(e: KeyboardEvent): void {
+    if (e.defaultPrevented) return;
     if (e.key === 'Escape' && !this.safeImportModalEl.hidden) {
       e.preventDefault();
       this.closeSafeImport();
       return;
     }
     if (this.modalManager.handleKeydown(e) || e.isComposing) return;
+    if (e.key === 'Escape') {
+      const fileMenu = this.query<HTMLDetailsElement>('.medoc-file-menu');
+      if (fileMenu?.open) {
+        e.preventDefault();
+        fileMenu.open = false;
+        this.query('#btn-file-menu')?.focus();
+        return;
+      }
+    }
     const mod = e.ctrlKey || e.metaKey;
     const key = (e.key || '').toLowerCase();
     const inEditor = typeof HTMLElement !== 'undefined'
@@ -468,10 +539,10 @@ export class WriterApp {
     if (mod && !e.altKey && key === 's') { e.preventDefault?.(); if (!e.repeat) void this.saveCurrentDocument(e.shiftKey); }
     else if (mod && !e.altKey && !e.shiftKey && key === 'o') { e.preventDefault?.(); if (!e.repeat) void this.triggerFilePicker(); }
     else if (mod && !e.shiftKey && (e.key === '\\' || e.code === 'Backslash')) { e.preventDefault?.(); this.toggleSidebar(); }
-    else if (mod && !e.shiftKey && key === 'f') { e.preventDefault?.(); this.findReplaceBar.open(); }
+    else if (mod && !e.shiftKey && key === 'f') { e.preventDefault?.(); this.openFindReplace(); }
     else if (mod && !e.shiftKey && key === 'h') {
       e.preventDefault?.();
-      this.findReplaceBar.open();
+      this.openFindReplace();
       this.query<HTMLInputElement>('#medoc-replace-input')?.focus?.();
     } else if (mod && e.shiftKey && key === 'z') { e.preventDefault?.(); this.toggleZenMode(); }
     else if (inEditor && mod && !e.shiftKey && key === 'z') { e.preventDefault?.(); this.execFormat('undo'); }
@@ -483,6 +554,11 @@ export class WriterApp {
       if (this.findReplaceBar.isOpen()) this.findReplaceBar.close();
       else if (this.zenMode) this.toggleZenMode(false);
     }
+  }
+
+  private openFindReplace(): void {
+    if (this.viewMode !== 'page') this.setViewMode('page');
+    this.findReplaceBar.open();
   }
 
   private handlePaperPaste(e: ClipboardEvent): void {
@@ -650,6 +726,7 @@ export class WriterApp {
     this.query('#btn-orient-landscape')?.classList?.toggle('active', orientation === 'landscape');
     this.updateDynamicPrintPageStyle();
     this.applyFitWidth();
+    this.refreshPaperPages();
   }
 
   private updateDynamicPrintPageStyle(): void {
@@ -660,12 +737,13 @@ export class WriterApp {
       styleEl.id = 'medoc-dynamic-print-page';
       document.head.appendChild(styleEl);
     }
-    styleEl.textContent = `@page { size: A4 ${this.paperOrientation}; margin: ${PRINT_MARGIN_MM[this.paperMargin]}; }`;
+    const margin = this.viewMode === 'pages' ? '0' : PRINT_MARGIN_MM[this.paperMargin];
+    styleEl.textContent = `@page { size: A4 ${this.paperOrientation}; margin: ${margin}; }`;
   }
 
   private applyFitWidth(): void {
     const width = this.query('#medoc-paper-canvas')?.clientWidth;
-    if (!this.fitWidth || !width || this.viewMode !== 'page') return;
+    if (!this.fitWidth || !width || (this.viewMode !== 'page' && this.viewMode !== 'pages')) return;
     this.applyZoom(Math.min(1, (width - 48) / (this.paperOrientation === 'landscape' ? 1123 : 794)));
   }
 
@@ -675,17 +753,20 @@ export class WriterApp {
   }
 
   private applyZoom(level: number): void {
-    this.zoomLevel = Math.max(0.5, Math.min(2.0, parseFloat(level.toFixed(2))));
+    const minimum = this.fitWidth ? 0.25 : 0.5;
+    this.zoomLevel = Math.max(minimum, Math.min(2.0, parseFloat(level.toFixed(2))));
     const percent = Math.round(this.zoomLevel * 100);
     this.statusZoomEl.textContent = this.fitWidth ? `พอดี · ${percent}%` : `${percent}%`;
     if (this.paperSheetEl) {
       this.paperSheetEl.style.zoom = String(this.zoomLevel);
+      this.paperPagesEl.style.zoom = String(this.zoomLevel);
       const ruler = this.container.querySelector<HTMLElement>('.medoc-ruler-scale');
       if (ruler) ruler.style.zoom = String(this.zoomLevel);
     }
     ['75', '100', '125', '150'].forEach(val =>
       this.query(`#btn-zoom-${val}`)?.classList?.toggle('active', percent === parseInt(val, 10))
     );
+    this.updateVisiblePaperPage();
   }
 
   public toggleSarabunMode(forceState?: boolean): void {
@@ -697,6 +778,7 @@ export class WriterApp {
   }
 
   public setViewMode(mode: EditorViewMode): void {
+    if (mode !== 'page') this.findReplaceBar.close(false);
     this.viewMode = mode;
     this.shellEl.setAttribute('data-view-mode', mode);
     this.container.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(btn => {
@@ -704,10 +786,25 @@ export class WriterApp {
       btn.classList.toggle('active', selected);
       btn.setAttribute('aria-pressed', String(selected));
     });
-    this.query('#medoc-paper-canvas')!.hidden = mode !== 'page';
+    const paperView = mode === 'page' || mode === 'pages';
+    this.query('#medoc-paper-canvas')!.hidden = !paperView;
+    this.paperSheetEl.hidden = mode === 'pages';
+    this.paperPagesEl.hidden = mode !== 'pages';
+    this.query('#btn-previous-a4')!.hidden = mode !== 'pages';
+    this.query('#btn-next-a4')!.hidden = mode !== 'pages';
+    this.query('#btn-a4-view')!.textContent = mode === 'pages' ? 'แก้ไข A4' : 'แยกแผ่น A4';
     this.query('#medoc-markdown-split-pane')!.hidden = mode !== 'split';
-    this.previewPaneEl.hidden = mode === 'page';
-    if (mode !== 'page') this.triggerRender(true);
+    this.previewPaneEl.hidden = paperView;
+    this.updateDynamicPrintPageStyle();
+    this.applyFitWidth();
+    if (!paperView) this.triggerRender(true);
+    if (mode === 'pages') {
+      this.setRibbonTab('view');
+      if (!this.sidebarCollapsed && window.matchMedia?.('(max-width: 620px)').matches) this.toggleSidebar();
+      this.refreshPaperPages();
+      if (document.fonts) void loadPaperFonts(document.fonts).then(() => this.refreshPaperPages()).catch(() => {});
+    }
+    this.updateStatusTelemetry();
   }
 
   public toggleZenMode(forceState?: boolean): void {
@@ -744,6 +841,147 @@ export class WriterApp {
     if (bytes) this.statusSaveStateEl.textContent = 'บันทึก DOCX แล้ว';
   }
 
+  private getPaperContent(): PaperContent {
+    const { fontSize, lineHeight, textAlign } = this.paperPageEl.style;
+    return {
+      body: sanitizeDocumentHtml(this.paperPageEl.innerHTML),
+      header: sanitizeDocumentHtml(this.paperHeaderEl.innerHTML),
+      footer: sanitizeDocumentHtml(this.paperFooterEl.innerHTML),
+      margin: this.paperMargin,
+      orientation: this.paperOrientation,
+      firstPage: this.activeDoc.firstPage,
+      pageNumbering: this.activeDoc.pageNumbering,
+      typography: { fontSize, lineHeight, textAlign },
+    };
+  }
+
+  private openPageNumbering(): void {
+    const settings = this.activeDoc.pageNumbering;
+    this.query<HTMLInputElement>('#page-numbering-enabled')!.checked = Boolean(settings);
+    this.query<HTMLInputElement>('#page-numbering-hide-cover')!.checked = settings?.hideCover ?? false;
+    const start = this.query<HTMLInputElement>('#page-numbering-start')!;
+    start.value = String(settings?.start ?? 1);
+    start.max = String(MAX_PAGE_NUMBER_START);
+    this.syncPageNumberingInputs();
+    this.modalManager.showDialog(this.query('#page-numbering-modal'));
+  }
+
+  private syncPageNumberingInputs(): void {
+    const disabled = !this.query<HTMLInputElement>('#page-numbering-enabled')!.checked;
+    this.query<HTMLInputElement>('#page-numbering-hide-cover')!.disabled = disabled;
+    this.query<HTMLInputElement>('#page-numbering-start')!.disabled = disabled;
+    this.showPageNumberingError(false);
+  }
+
+  private showPageNumberingError(invalid: boolean): void {
+    const start = this.query<HTMLInputElement>('#page-numbering-start')!;
+    const error = this.query('#page-numbering-error')!;
+    error.hidden = !invalid;
+    error.textContent = invalid ? `ใส่เลขจำนวนเต็มตั้งแต่ 1 ถึง ${MAX_PAGE_NUMBER_START}` : '';
+    start.setAttribute('aria-invalid', String(invalid));
+    start.setAttribute('aria-describedby', invalid ? 'page-numbering-help page-numbering-error' : 'page-numbering-help');
+  }
+
+  private applyPageNumbering(): void {
+    const enabled = this.query<HTMLInputElement>('#page-numbering-enabled')!.checked;
+    const start = this.query<HTMLInputElement>('#page-numbering-start')!;
+    if (enabled && !isPageNumberStart(start.valueAsNumber)) {
+      this.showPageNumberingError(true);
+      start.focus();
+      return;
+    }
+    const hideCover = this.query<HTMLInputElement>('#page-numbering-hide-cover')!.checked;
+    this.vault.updateDocumentPageNumbering(this.activeDoc.id, enabled ? { start: start.valueAsNumber, hideCover } : null);
+    this.modalManager.hideDialog(this.query('#page-numbering-modal'));
+    this.showDocumentStatus();
+    this.refreshPaperPages();
+  }
+
+  private refreshPaperPages(watchImages = true): void {
+    if (this.viewMode !== 'pages') return;
+    renderPaperPages(this.paperPagesEl, this.getPaperContent());
+    if (watchImages) watchPaperImages(this.paperPagesEl, () => this.refreshPaperPages(false));
+    this.updateStatusTelemetry();
+  }
+
+  private paperReadingTop(canvas: HTMLElement): number {
+    const ruler = this.query('#medoc-ruler-bar');
+    const top = canvas.getBoundingClientRect().top;
+    return Math.max(top, ruler?.getBoundingClientRect().bottom ?? top) + 24;
+  }
+
+  private updateVisiblePaperPage(): void {
+    if (this.viewMode !== 'pages') return;
+    const canvas = this.query('#medoc-paper-canvas')!;
+    const pages = this.paperPagesEl.children;
+    const last = Math.max(0, pages.length - 1);
+    const readingTop = this.paperReadingTop(canvas);
+    const maxScroll = canvas.scrollHeight - canvas.clientHeight;
+    let index = 0;
+    if (maxScroll > 0 && canvas.scrollTop >= maxScroll - 2) {
+      index = last;
+    } else {
+      while (index < last && pages[index + 1].getBoundingClientRect().top <= readingTop + 2) index++;
+    }
+    this.showPaperPage(index);
+  }
+
+  private showPaperPage(index: number): void {
+    const count = this.paperPagesEl.childElementCount || 1;
+    this.visiblePageIndex = index;
+    const label = `หน้า ${index + 1} จาก ${count}`;
+    if (this.statusPageCountEl.textContent !== label) this.statusPageCountEl.textContent = label;
+    this.query<HTMLButtonElement>('#btn-previous-a4')!.disabled = index === 0;
+    this.query<HTMLButtonElement>('#btn-next-a4')!.disabled = index >= count - 1;
+  }
+
+  private movePaperPage(delta: number): void {
+    const index = this.visiblePageIndex + delta;
+    const page = this.paperPagesEl.children[index];
+    if (this.viewMode !== 'pages' || !page) return;
+    const canvas = this.query('#medoc-paper-canvas')!;
+    canvas.scrollTop += page.getBoundingClientRect().top - this.paperReadingTop(canvas);
+    this.showPaperPage(index);
+  }
+
+  public async exportPdf(): Promise<void> {
+    if (this.pdfInProgress) return;
+    this.pdfInProgress = true;
+    const buttons = ['#btn-top-pdf', '#btn-export-pdf', '#btn-menu-export-pdf']
+      .map(id => this.query<HTMLButtonElement>(id)).filter((button): button is HTMLButtonElement => Boolean(button));
+    const labels = buttons.map(button => button.querySelector('span'));
+    const previousLabels = labels.map(label => label?.textContent);
+    buttons.forEach(button => {
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+    });
+    labels.forEach(label => { if (label) label.textContent = 'กำลังสร้าง PDF…'; });
+    try {
+      const name = this.activeDoc.name.replace(/\.[^.]+$/, '');
+      const content = this.getPaperContent();
+      const { exportPaperPdf } = await import('../engines/PaperPdf.js');
+      const bytes = await exportPaperPdf(this.shellEl, name, content);
+      const fileName = `${name}.pdf`;
+      if (isDesktop()) {
+        const result = await this.vault.saveToNativeDisk(fileName, bytes);
+        if (result.status === 'cancelled') return;
+        if (result.status === 'failed') throw new Error('Unable to save PDF');
+      } else {
+        downloadFile(fileName, new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }));
+      }
+      this.modalManager.showToast('ส่งออก PDF แล้ว', 'success');
+    } catch {
+      this.modalManager.showToast('ส่งออก PDF ไม่สำเร็จ ลองใหม่หรือใช้คำสั่งพิมพ์', 'warning');
+    } finally {
+      buttons.forEach(button => {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+      });
+      labels.forEach((label, index) => { if (label) label.textContent = previousLabels[index] ?? 'ส่งออก PDF'; });
+      this.pdfInProgress = false;
+    }
+  }
+
   public async saveCurrentDocument(saveAs = false): Promise<void> {
     if (this.saveInProgress) return;
     this.findReplaceBar?.clearHighlights();
@@ -768,9 +1006,10 @@ export class WriterApp {
     const name = doc.name;
     const margin = doc.margin ?? this.paperMargin;
     const orientation = doc.orientation ?? this.paperOrientation;
+    const { firstPage, pageNumbering } = doc;
     const isPlainText = format === 'text';
     const getData = () => isDocx
-      ? exportHtmlToDocx(content, { title: name, margin, orientation, headerHtml, footerHtml })
+      ? exportHtmlToDocx(content, { title: name, margin, orientation, headerHtml, footerHtml, firstPage, pageNumbering })
       : Promise.resolve(content);
     const getBlob = async () => {
       const data = await getData();
@@ -779,7 +1018,8 @@ export class WriterApp {
     };
     const unchanged = () => doc.content === content && doc.name === name
       && (doc.headerHtml ?? '') === headerHtml && (doc.footerHtml ?? '') === footerHtml
-      && (doc.margin ?? margin) === margin && (doc.orientation ?? orientation) === orientation;
+      && (doc.margin ?? margin) === margin && (doc.orientation ?? orientation) === orientation
+      && doc.firstPage === firstPage && doc.pageNumbering === pageNumbering;
     this.saveInProgress = true;
     this.statusSaveStateEl.textContent = 'กำลังบันทึก…';
     let status = 'บันทึกไม่สำเร็จ';
@@ -1059,6 +1299,7 @@ export class WriterApp {
 
   private switchDocument(doc: VaultDocument): void {
     this.vault.flushPersist();
+    if (doc.id !== this.activeDoc.id) this.query('#medoc-paper-canvas')!.scrollTop = 0;
     this.activeDoc = doc;
     this.loadDocumentToPaper(doc);
     this.showDocumentStatus();
@@ -1088,6 +1329,7 @@ export class WriterApp {
   }
 
   public calculateA4PageCount(): number {
+    if (this.viewMode === 'pages') return this.paperPagesEl.childElementCount || 1;
     const marginPx = this.paperMargin === 'narrow' ? 48 : this.paperMargin === 'wide' ? 144 : 96;
     const totalHeight = this.paperOrientation === 'landscape' ? 794 : 1123;
     const printableHeight = Math.max(300, totalHeight - marginPx * 2);
@@ -1107,8 +1349,8 @@ export class WriterApp {
   private updateStatusTelemetry(): void {
     const text = this.paperPageEl.textContent || '';
     const stats = computeDocumentStats(text);
-    const orientLabel = this.paperOrientation === 'landscape' ? 'แนวนอน' : 'แนวตั้ง';
-    this.statusPageCountEl.textContent = `A4 (${orientLabel}) · ${this.calculateA4PageCount()} หน้า`;
+    if (this.viewMode === 'pages') this.updateVisiblePaperPage();
+    else this.statusPageCountEl.textContent = this.viewMode === 'page' ? `A4 · ประมาณ ${this.calculateA4PageCount()} หน้า` : 'A4';
     this.statusWordCountEl.textContent = `${stats.words.toLocaleString()} คำ`;
     this.statusCharCountEl.textContent = `${stats.characters.toLocaleString()} ตัวอักษร`;
     this.statusReadingTimeEl.textContent = `~${stats.readingTimeMinutes} นาที`;
@@ -1154,6 +1396,7 @@ export class WriterApp {
   public destroy(): void {
     this.vault.flushPersist();
     this.paperResize?.disconnect();
+    if (this.pageScrollFrame !== null) window.cancelAnimationFrame(this.pageScrollFrame);
     if (this.renderDebounceTimer) { clearTimeout(this.renderDebounceTimer); this.renderDebounceTimer = null; }
     if (typeof window !== 'undefined') window.removeEventListener?.('keydown', this.boundKeydown);
     if (typeof document !== 'undefined') {

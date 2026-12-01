@@ -98,6 +98,10 @@ describe('meDoc Studio — WriterApp Interface & Workflows', () => {
     const reviewPanel = container.querySelector('#panel-review');
     expect(reviewTab?.classList?.contains('active')).toBe(true);
     expect(reviewPanel?.classList?.contains('active')).toBe(true);
+    expect(reviewTab?.getAttribute('tabindex')).toBe('0');
+    expect(reviewTab?.getAttribute('aria-controls')).toBe('panel-review');
+    expect(reviewPanel?.getAttribute('aria-labelledby')).toBe('ribbon-tab-review');
+    expect(insertTab?.getAttribute('tabindex')).toBe('-1');
   });
 
   it('inserts text and Markdown formatting at cursor via insertTextAtCursor', () => {

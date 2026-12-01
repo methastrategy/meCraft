@@ -6,6 +6,7 @@
 
 import { decodeXmlEntities } from './HtmlSanitizer.js';
 import { stripWordBreaks } from './ThaiWordBreaker.js';
+import { hasPageField, isPageNumberStart, PAGE_FIELD_HTML, wordSectionStart, type FirstPageParts, type PageNumbering } from './PageNumbering.js';
 
 export interface DocxMetadata {
   title?: string;
@@ -18,6 +19,8 @@ export interface DocxExportOptions extends DocxMetadata {
   orientation?: 'portrait' | 'landscape';
   headerHtml?: string;
   footerHtml?: string;
+  firstPage?: FirstPageParts;
+  pageNumbering?: PageNumbering | null;
 }
 
 interface HtmlNode {
@@ -67,6 +70,7 @@ interface BuildContext {
 interface PartRelTracker {
   rels: RelRecord[];
   nextId: number;
+  pageFieldValue?: number;
   addRel(type: string, target: string, targetMode?: 'External'): string;
 }
 
@@ -688,6 +692,12 @@ function walkInlineRuns(
     }
 
     const nextState = mergeInlineState(state, node);
+    if (node.attrs['data-page-number'] === 'true') {
+      if (relTracker.pageFieldValue !== undefined) {
+        runs.push(`<w:fldSimple w:instr=" PAGE " w:dirty="true"><w:r>${buildRunPropertiesXml(nextState)}<w:t>${relTracker.pageFieldValue}</w:t></w:r></w:fldSimple>`);
+      }
+      continue;
+    }
     walkInlineRuns(node.children, nextState, ctx, relTracker, runs);
   }
 }
@@ -910,8 +920,7 @@ function buildCorePropsXml(options: DocxExportOptions): string {
 
 function buildContentTypesXml(
   ctx: BuildContext,
-  hasHeader: boolean,
-  hasFooter: boolean
+  headerFooterParts: { name: string; kind: 'header' | 'footer' }[],
 ): string {
   const defaults = [
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
@@ -934,15 +943,8 @@ function buildContentTypesXml(
       '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
     );
   }
-  if (hasHeader) {
-    overrides.push(
-      '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>'
-    );
-  }
-  if (hasFooter) {
-    overrides.push(
-      '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'
-    );
+  for (const { name, kind } of headerFooterParts) {
+    overrides.push(`<Override PartName="/word/${name}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${kind}+xml"/>`);
   }
 
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n  ${defaults.join('\n  ')}\n  ${overrides.join('\n  ')}\n</Types>`;
@@ -987,62 +989,60 @@ export async function exportHtmlToDocx(
   const bodyAst = parseHtmlToAst(htmlContent);
   const bodyXml = convertNodesToOpenXml(bodyAst, ctx, docRels) || '<w:p><w:r><w:t></w:t></w:r></w:p>';
 
+  const numbering = options.pageNumbering && isPageNumberStart(options.pageNumbering.start)
+    ? options.pageNumbering
+    : undefined;
+  const hasFirstPage = Boolean(numbering?.hideCover || options.firstPage);
+  const overrides: { name: string; kind: 'header' | 'footer' }[] = [];
+
+  function writeHeaderFooter(
+    kind: 'header' | 'footer',
+    type: 'default' | 'first',
+    html: string,
+    pageFieldValue?: number,
+  ): string {
+    if (!html.trim()) return '';
+    const tracker = createRelTracker();
+    tracker.pageFieldValue = pageFieldValue;
+    const body = convertNodesToOpenXml(parseHtmlToAst(html), ctx, tracker) || '<w:p/>';
+    const name = `${kind}${type === 'default' ? 1 : 2}.xml`;
+    const root = kind === 'header' ? 'hdr' : 'ftr';
+    word.file(name, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:${root} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+            xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+            xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">${body}</w:${root}>`);
+    if (tracker.rels.length) word.file(`_rels/${name}.rels`, serializeRels(tracker.rels));
+    overrides.push({ name, kind });
+    const id = docRels.addRel(`http://schemas.openxmlformats.org/officeDocument/2006/relationships/${kind}`, name);
+    return `<w:${kind}Reference w:type="${type}" r:id="${id}"/>`;
+  }
+
+  function refs(type: 'default' | 'first', header = '', footer = '', number?: number): string {
+    const autoFooter = number !== undefined && !hasPageField(header) && !hasPageField(footer)
+      ? `<p style="text-align: center;">${PAGE_FIELD_HTML}</p>`
+      : '';
+    return writeHeaderFooter('header', type, header, number)
+      + writeHeaderFooter('footer', type, footer + autoFooter, number);
+  }
+
+  const partRefs = refs('default', options.headerHtml, options.footerHtml, numbering?.start)
+    + (hasFirstPage
+      ? refs(
+        'first',
+        options.firstPage?.headerHtml ?? options.headerHtml,
+        options.firstPage?.footerHtml ?? options.footerHtml,
+        numbering?.hideCover ? undefined : numbering?.start,
+      )
+      : '');
+
   if (ctx.hasLists) {
     docRels.addRel(
       'http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering',
       'numbering.xml'
     );
     word.file('numbering.xml', NUMBERING_XML);
-  }
-
-  let headerRefXml = '';
-  const hasHeader = Boolean(options.headerHtml && options.headerHtml.trim());
-  if (hasHeader && options.headerHtml) {
-    const headerRels = createRelTracker();
-    const headerAst = parseHtmlToAst(options.headerHtml);
-    const headerBodyXml = convertNodesToOpenXml(headerAst, ctx, headerRels) || '<w:p/>';
-    const headerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-       xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-       xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
-       xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
-       xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-  ${headerBodyXml}
-</w:hdr>`;
-    word.file('header1.xml', headerXml);
-    if (headerRels.rels.length > 0) {
-      word.file('_rels/header1.xml.rels', serializeRels(headerRels.rels));
-    }
-    const hdrRId = docRels.addRel(
-      'http://schemas.openxmlformats.org/officeDocument/2006/relationships/header',
-      'header1.xml'
-    );
-    headerRefXml = `<w:headerReference w:type="default" r:id="${hdrRId}"/>`;
-  }
-
-  let footerRefXml = '';
-  const hasFooter = Boolean(options.footerHtml && options.footerHtml.trim());
-  if (hasFooter && options.footerHtml) {
-    const footerRels = createRelTracker();
-    const footerAst = parseHtmlToAst(options.footerHtml);
-    const footerBodyXml = convertNodesToOpenXml(footerAst, ctx, footerRels) || '<w:p/>';
-    const footerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-       xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-       xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
-       xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
-       xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-  ${footerBodyXml}
-</w:ftr>`;
-    word.file('footer1.xml', footerXml);
-    if (footerRels.rels.length > 0) {
-      word.file('_rels/footer1.xml.rels', serializeRels(footerRels.rels));
-    }
-    const ftrRId = docRels.addRel(
-      'http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer',
-      'footer1.xml'
-    );
-    footerRefXml = `<w:footerReference w:type="default" r:id="${ftrRId}"/>`;
   }
 
   for (const media of ctx.mediaAssets) {
@@ -1058,12 +1058,13 @@ export async function exportHtmlToDocx(
   <w:body>
     ${bodyXml}
     <w:sectPr>
-      ${headerRefXml}
-      ${footerRefXml}
+      ${partRefs}
       <w:pgSz w:w="${pgW}" w:h="${pgH}"${orientAttr}/>
       <w:pgMar w:top="${marginTwips}" w:right="${marginTwips}" w:bottom="${marginTwips}" w:left="${marginTwips}"
                w:header="720" w:footer="720" w:gutter="0"/>
+      ${numbering ? `<w:pgNumType w:start="${wordSectionStart(numbering)}"/>` : ''}
       <w:cols w:space="720"/>
+      ${hasFirstPage ? '<w:titlePg/>' : ''}
       <w:docGrid w:linePitch="360"/>
     </w:sectPr>
   </w:body>
@@ -1082,7 +1083,7 @@ export async function exportHtmlToDocx(
     },
   ]);
 
-  zip.file('[Content_Types].xml', buildContentTypesXml(ctx, hasHeader, hasFooter));
+  zip.file('[Content_Types].xml', buildContentTypesXml(ctx, overrides));
   zip.file('_rels/.rels', serializeRels(rootRels.rels));
   zip.file('docProps/core.xml', buildCorePropsXml(options));
   word.file('_rels/document.xml.rels', serializeRels(docRels.rels));

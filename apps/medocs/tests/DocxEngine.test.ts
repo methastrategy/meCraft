@@ -3,8 +3,55 @@ import { exportHtmlToDocx, parseDocxToHtml, parseDocxPackage } from '../src/engi
 import JSZip from 'jszip';
 import fs from 'node:fs';
 import path from 'node:path';
+import { PAGE_FIELD_HTML } from '../src/engines/PageNumbering.js';
 
 describe('meDoc Native OpenXML (.docx) Engine', () => {
+  it('writes PAGE fields and a separate unnumbered cover footer with body numbering starting at one', async () => {
+    const bytes = await exportHtmlToDocx('<p>ปก</p><div data-page-break="true"></div><p>เนื้อหา</p>', {
+      pageNumbering: { start: 1, hideCover: true },
+      footerHtml: `<p>ท้ายเนื้อหา ${PAGE_FIELD_HTML}</p>`,
+      firstPage: { headerHtml: '', footerHtml: '<p>ท้ายหน้าปก</p>' },
+    });
+    const zip = await JSZip.loadAsync(bytes);
+    const document = await zip.file('word/document.xml')!.async('text');
+    expect(document).toContain('<w:pgNumType w:start="0"/>');
+    expect(document).toContain('<w:titlePg/>');
+    expect(document).toContain('footerReference w:type="first"');
+    expect(await zip.file('word/footer1.xml')!.async('text')).toContain('w:instr=" PAGE "');
+    const coverFooter = await zip.file('word/footer2.xml')!.async('text');
+    expect(coverFooter).toContain('ท้ายหน้าปก');
+    expect(coverFooter).not.toContain('w:fldSimple');
+    const parsed = await parseDocxPackage(bytes);
+    expect(parsed.pageNumbering).toEqual({ start: 1, hideCover: true });
+    expect(parsed.footerHtml).toContain(PAGE_FIELD_HTML);
+    expect(parsed.firstPage?.footerHtml).toContain('ท้ายหน้าปก');
+  });
+
+  it('imports a split Word PAGE instruction as one live field and retains neighboring footer text', async () => {
+    const initial = await exportHtmlToDocx('<p>รายงาน</p>', {
+      pageNumbering: { start: 9, hideCover: false },
+      footerHtml: `<p>ก่อน ${PAGE_FIELD_HTML} หลัง</p>`,
+    });
+    const zip = await JSZip.loadAsync(initial);
+    const footer = await zip.file('word/footer1.xml')!.async('text');
+    zip.file('word/footer1.xml', footer.replace(/<w:fldSimple\b[^]*?<\/w:fldSimple>/, [
+      '<w:r><w:fldChar w:fldCharType="begin"/></w:r>',
+      '<w:r><w:instrText xml:space="preserve"> PA</w:instrText></w:r>',
+      '<w:r><w:instrText>GE \\* MERGEFORMAT</w:instrText></w:r>',
+      '<w:r><w:fldChar w:fldCharType="separate"/></w:r>',
+      '<w:r><w:t>CACHED-VALUE</w:t></w:r>',
+      '<w:r><w:fldChar w:fldCharType="end"/></w:r>',
+    ].join('')));
+    const parsed = await parseDocxPackage(await zip.generateAsync({ type: 'uint8array' }));
+    expect(parsed.pageNumbering).toEqual({ start: 9, hideCover: false });
+    expect(parsed.footerHtml).toContain(`ก่อน ${PAGE_FIELD_HTML} หลัง`);
+    expect(parsed.footerHtml).not.toContain('CACHED-VALUE');
+
+    const disabled = await parseDocxPackage(await exportHtmlToDocx(parsed.html, { ...parsed, pageNumbering: null }));
+    expect(disabled.pageNumbering).toBeUndefined();
+    expect(disabled.footerHtml).toContain('ก่อน');
+    expect(disabled.footerHtml).toContain('หลัง');
+  });
   it('exports HTML with Thai text, headings, and formatting to valid DOCX bytes', async () => {
     const html = `
       <h1>บันทึกข้อความราชการ</h1>

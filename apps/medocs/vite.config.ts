@@ -64,6 +64,7 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 5177,
     strictPort: true,
+    watch: { ignored: ['**/src-tauri/target/**'] },
   },
   optimizeDeps: {
     include: ['marked', 'katex', 'pdf-lib'],

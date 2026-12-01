@@ -116,12 +116,12 @@ export class FindReplaceBar {
     }
   }
 
-  public close(): void {
+  public close(restoreFocus = true): void {
     if (this.barEl.hidden) return;
     this.clearHighlights();
     this.barEl.hidden = true;
     this.barEl.setAttribute?.('hidden', '');
-    this.options.onClose?.();
+    if (restoreFocus) this.options.onClose?.();
   }
 
   public search(): void {

@@ -8,7 +8,11 @@ import { icon } from './Icons.js';
 export type RibbonTabId = 'home' | 'insert' | 'layout' | 'review' | 'view';
 export type PaperMarginMode = 'normal' | 'narrow' | 'wide';
 export type PaperOrientationMode = 'portrait' | 'landscape';
-export type EditorViewMode = 'page' | 'split' | 'preview';
+export type EditorViewMode = 'page' | 'pages' | 'split' | 'preview';
+
+const RIBBON_TABS: ReadonlyArray<[RibbonTabId, string]> = [
+  ['home', 'จัดรูปแบบ'], ['insert', 'แทรก'], ['layout', 'จัดหน้า'], ['review', 'ตรวจทาน'], ['view', 'มุมมอง'],
+];
 
 export interface RibbonToolbarState {
   activeRibbonTab: RibbonTabId;
@@ -46,32 +50,34 @@ export function renderTopbarAndRibbonHtml(state: RibbonToolbarState): string {
         <span class="medoc-header-divider" aria-hidden="true"></span>
         <button type="button" class="medoc-btn" id="btn-top-save" title="บันทึกเอกสาร (Ctrl+S)">${icon('save', 16)}<span>บันทึก</span></button>
         <details class="medoc-file-menu">
-          <summary class="medoc-btn">${icon('folder', 16)}<span>ไฟล์</span>${icon('chevron-down', 14)}</summary>
+          <summary class="medoc-btn" id="btn-file-menu">${icon('folder', 16)}<span>ไฟล์</span>${icon('chevron-down', 14)}</summary>
           <div class="medoc-file-actions">
             <button type="button" class="medoc-btn" id="btn-menu-open" aria-keyshortcuts="Control+O Meta+O" title="เปิดไฟล์ (Ctrl+O)">${icon('open', 16)}<span>เปิดไฟล์</span></button>
             <button type="button" class="medoc-btn" id="btn-menu-save-as" aria-keyshortcuts="Control+Shift+S Meta+Shift+S" title="บันทึกเป็น (Ctrl+Shift+S)">${icon('save-as', 16)}<span>บันทึกเป็น…</span></button>
             <button type="button" class="medoc-btn" id="btn-top-export-docx">${icon('docx', 16)}<span>ส่งออก Word</span></button>
+            <button type="button" class="medoc-btn" id="btn-menu-export-pdf">${icon('print', 16)}<span>ส่งออก PDF</span></button>
+            <button type="button" class="medoc-btn" id="btn-menu-print">${icon('print', 16)}<span>พิมพ์เอกสาร</span></button>
           </div>
         </details>
-        <button type="button" class="medoc-btn medoc-btn-primary" id="btn-top-print" title="พิมพ์ / บันทึกเป็น PDF ภาษาไทย">${icon('print', 16)}<span>พิมพ์ / PDF</span></button>
+        <button type="button" class="medoc-btn medoc-btn-primary" id="btn-top-pdf" title="ส่งออก PDF ฝังฟอนต์ไทย">${icon('print', 16)}<span>ส่งออก PDF</span></button>
         <button type="button" class="medoc-btn" id="btn-new-doc" title="สร้างเอกสารใหม่">${icon('new-doc', 16)}<span>เอกสารใหม่</span></button>
       </div>
     </header>
 
     <!-- Modern Two-Tier Ribbon Toolbar -->
     <nav class="medoc-ribbon" aria-label="แถบเครื่องมือหลัก">
-      <div class="medoc-ribbon-nav" role="tablist">
-        <button type="button" class="medoc-ribbon-tab ${activeRibbonTab === 'home' ? 'active' : ''}" data-tab="home" role="tab" aria-selected="${activeRibbonTab === 'home'}">จัดรูปแบบ</button>
-        <button type="button" class="medoc-ribbon-tab ${activeRibbonTab === 'insert' ? 'active' : ''}" data-tab="insert" role="tab" aria-selected="${activeRibbonTab === 'insert'}">แทรก</button>
-        <button type="button" class="medoc-ribbon-tab ${activeRibbonTab === 'layout' ? 'active' : ''}" data-tab="layout" role="tab" aria-selected="${activeRibbonTab === 'layout'}">จัดหน้า</button>
-        <button type="button" class="medoc-ribbon-tab ${activeRibbonTab === 'review' ? 'active' : ''}" data-tab="review" role="tab" aria-selected="${activeRibbonTab === 'review'}">ตรวจทาน</button>
-        <button type="button" class="medoc-ribbon-tab ${activeRibbonTab === 'view' ? 'active' : ''}" data-tab="view" role="tab" aria-selected="${activeRibbonTab === 'view'}">มุมมอง</button>
-        <button type="button" class="medoc-ribbon-compact-toggle" id="btn-ribbon-compact" aria-pressed="${String(ribbonCompact)}" title="ย่อ/ขยายแถบเครื่องมือ">${icon(ribbonCompact ? 'chevron-down' : 'chevron-up', 16)}</button>
+      <div class="medoc-ribbon-nav">
+        <div class="medoc-ribbon-tabs" role="tablist" aria-label="หมวดเครื่องมือ">
+          ${RIBBON_TABS.map(([id, label]) => `
+            <button type="button" class="medoc-ribbon-tab ${activeRibbonTab === id ? 'active' : ''}" id="ribbon-tab-${id}" data-tab="${id}" role="tab" aria-controls="panel-${id}" aria-selected="${activeRibbonTab === id}" tabindex="${activeRibbonTab === id ? 0 : -1}">${label}</button>
+          `).join('')}
+        </div>
+        <button type="button" class="medoc-ribbon-compact-toggle" id="btn-ribbon-compact" aria-controls="medoc-ribbon-panels" aria-expanded="${!ribbonCompact}" title="ย่อหรือขยายแถบเครื่องมือ">${icon(ribbonCompact ? 'chevron-down' : 'chevron-up', 16)}</button>
       </div>
 
-      <div class="medoc-ribbon-panels">
+      <div class="medoc-ribbon-panels" id="medoc-ribbon-panels">
         <!-- Home Panel -->
-        <div class="medoc-ribbon-panel ${activeRibbonTab === 'home' ? 'active' : ''}" id="panel-home" role="tabpanel">
+        <div class="medoc-ribbon-panel ${activeRibbonTab === 'home' ? 'active' : ''}" id="panel-home" role="tabpanel" aria-labelledby="ribbon-tab-home">
           <!-- Font & Typography Group -->
           <div class="medoc-ribbon-group">
             <div class="medoc-tool-stack">
@@ -151,12 +157,13 @@ export function renderTopbarAndRibbonHtml(state: RibbonToolbarState): string {
         </div>
 
         <!-- Insert Panel -->
-        <div class="medoc-ribbon-panel ${activeRibbonTab === 'insert' ? 'active' : ''}" id="panel-insert" role="tabpanel">
+        <div class="medoc-ribbon-panel ${activeRibbonTab === 'insert' ? 'active' : ''}" id="panel-insert" role="tabpanel" aria-labelledby="ribbon-tab-insert">
           <div class="medoc-ribbon-group">
             <div class="medoc-ribbon-group-items">
               <button type="button" class="medoc-ribbon-btn" id="btn-ins-table">${icon('table', 16)}<span>แทรกตาราง</span></button>
               <button type="button" class="medoc-ribbon-btn" id="btn-ins-image">${icon('image', 16)}<span>รูปภาพ</span></button>
               <button type="button" class="medoc-ribbon-btn" id="btn-ins-pagebreak">${icon('pagebreak', 16)}<span>ตัวแบ่งหน้า</span></button>
+              <button type="button" class="medoc-ribbon-btn" id="btn-page-numbering" aria-haspopup="dialog">${icon('numerals', 16)}<span>เลขหน้า DOCX</span></button>
               <button type="button" class="medoc-ribbon-btn" id="btn-ins-hr">${icon('hr', 16)}<span>เส้นคั่นหน้า</span></button>
             </div>
             <div class="medoc-ribbon-group-title">ตาราง &amp; หน้ากระดาษ</div>
@@ -173,7 +180,7 @@ export function renderTopbarAndRibbonHtml(state: RibbonToolbarState): string {
         </div>
 
         <!-- Layout Panel -->
-        <div class="medoc-ribbon-panel ${activeRibbonTab === 'layout' ? 'active' : ''}" id="panel-layout" role="tabpanel">
+        <div class="medoc-ribbon-panel ${activeRibbonTab === 'layout' ? 'active' : ''}" id="panel-layout" role="tabpanel" aria-labelledby="ribbon-tab-layout">
           <div class="medoc-ribbon-group">
             <div class="medoc-ribbon-group-items">
               <button type="button" class="medoc-ribbon-btn ${paperMargin === 'normal' ? 'active' : ''}" id="btn-margin-normal">${icon('margins', 16)}<span>ปกติ (2.54 ซม.)</span></button>
@@ -194,7 +201,8 @@ export function renderTopbarAndRibbonHtml(state: RibbonToolbarState): string {
 
           <div class="medoc-ribbon-group">
             <div class="medoc-ribbon-group-items">
-              <button type="button" class="medoc-ribbon-btn ${viewMode === 'page' ? 'active' : ''}" data-view="page">${icon('view-page', 16)}<span>หน้ากระดาษ A4</span></button>
+              <button type="button" class="medoc-ribbon-btn ${viewMode === 'page' ? 'active' : ''}" data-view="page">${icon('view-page', 16)}<span>แก้ไข A4</span></button>
+              <button type="button" class="medoc-ribbon-btn ${viewMode === 'pages' ? 'active' : ''}" data-view="pages">${icon('view-preview', 16)}<span>แยกแผ่น A4</span></button>
               <button type="button" class="medoc-ribbon-btn ${viewMode === 'split' ? 'active' : ''}" data-view="split">${icon('view-split', 16)}<span>แยกโค้ด Markdown</span></button>
               <button type="button" class="medoc-ribbon-btn ${viewMode === 'preview' ? 'active' : ''}" data-view="preview">${icon('view-preview', 16)}<span>ผลลัพธ์เต็มหน้า</span></button>
             </div>
@@ -203,7 +211,7 @@ export function renderTopbarAndRibbonHtml(state: RibbonToolbarState): string {
         </div>
 
         <!-- Review Panel -->
-        <div class="medoc-ribbon-panel ${activeRibbonTab === 'review' ? 'active' : ''}" id="panel-review" role="tabpanel">
+        <div class="medoc-ribbon-panel ${activeRibbonTab === 'review' ? 'active' : ''}" id="panel-review" role="tabpanel" aria-labelledby="ribbon-tab-review">
           <div class="medoc-ribbon-group">
             <div class="medoc-ribbon-group-items">
               <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-numerals" title="แปลงเลขอารบิก ⇄ เลขไทย (๐-๙)">${icon('numerals', 16)}<span>๑๒๓ ⇄ 123</span></button>
@@ -216,14 +224,14 @@ export function renderTopbarAndRibbonHtml(state: RibbonToolbarState): string {
           <div class="medoc-ribbon-group">
             <div class="medoc-ribbon-group-items">
               <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-recovery" title="เปิดคลังประวัติการกู้คืน">${icon('history', 16)}<span>ประวัติกู้คืน</span></button>
-              <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-backup" title="สำรองไฟล์เอกสารปัจจุบันทันที">${icon('backup', 16)}<span>สำรองเอกสาร (.bak)</span></button>
+              <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-backup" title="สร้างสำเนาเอกสารในคลัง meDocs">${icon('backup', 16)}<span>สำรองลงคลัง</span></button>
             </div>
             <div class="medoc-ribbon-group-title">ความปลอดภัย &amp; การกู้คืน</div>
           </div>
         </div>
 
         <!-- View Panel -->
-        <div class="medoc-ribbon-panel ${activeRibbonTab === 'view' ? 'active' : ''}" id="panel-view" role="tabpanel">
+        <div class="medoc-ribbon-panel ${activeRibbonTab === 'view' ? 'active' : ''}" id="panel-view" role="tabpanel" aria-labelledby="ribbon-tab-view">
           <div class="medoc-ribbon-group">
             <div class="medoc-ribbon-group-items">
               <button type="button" class="medoc-ribbon-btn" id="btn-ribbon-zen" title="โหมดโฟกัสเต็มจอ (Ctrl+Shift+Z)">${icon('zen', 16)}<span>โหมดสมาธิ</span></button>
@@ -247,7 +255,8 @@ export function renderTopbarAndRibbonHtml(state: RibbonToolbarState): string {
             <div class="medoc-ribbon-group-items">
               <button type="button" class="medoc-ribbon-btn" id="btn-export-docx">${icon('docx', 16)}<span>บันทึกเป็น DOCX</span></button>
               <button type="button" class="medoc-ribbon-btn" id="btn-export-md">${icon('md', 16)}<span>Markdown (.md)</span></button>
-              <button type="button" class="medoc-ribbon-btn" id="btn-export-print">${icon('print', 16)}<span>พิมพ์ / PDF ภาษาไทย</span></button>
+              <button type="button" class="medoc-ribbon-btn" id="btn-export-pdf">${icon('print', 16)}<span>ส่งออก PDF ฝังฟอนต์ไทย</span></button>
+              <button type="button" class="medoc-ribbon-btn" id="btn-export-print">${icon('print', 16)}<span>พิมพ์</span></button>
             </div>
             <div class="medoc-ribbon-group-title">ส่งออกไฟล์</div>
           </div>
@@ -266,6 +275,7 @@ export class RibbonToolbar {
       const isSelected = (tab.dataset?.tab || tab.getAttribute?.('data-tab')) === tabName;
       tab.classList?.toggle?.('active', isSelected);
       tab.setAttribute?.('aria-selected', String(isSelected));
+      tab.setAttribute?.('tabindex', isSelected ? '0' : '-1');
     });
 
     const panels = container.querySelectorAll?.('.medoc-ribbon-panel') ?? [];
@@ -282,7 +292,7 @@ export class RibbonToolbar {
     this.compact = forceState !== undefined ? forceState : !this.compact;
     shellEl?.classList?.toggle?.('ribbon-compact', this.compact);
     if (toggleBtn) {
-      toggleBtn.setAttribute?.('aria-pressed', String(this.compact));
+      toggleBtn.setAttribute?.('aria-expanded', String(!this.compact));
       toggleBtn.innerHTML = icon(this.compact ? 'chevron-down' : 'chevron-up', 16);
     }
     return this.compact;
