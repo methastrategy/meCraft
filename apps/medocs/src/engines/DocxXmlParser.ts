@@ -6,6 +6,7 @@
 
 import type JSZip from 'jszip';
 import { decodeXmlEntities, escapeHtmlAttr, sanitizeDocumentHtml } from './HtmlSanitizer.js';
+import { hasPageField, isPageNumberStart, PAGE_FIELD_HTML, type FirstPageParts, type PageNumbering } from './PageNumbering.js';
 
 export interface XmlNode {
   tag: string;
@@ -21,6 +22,8 @@ export interface ParsedDocxResult {
   title?: string;
   headerHtml?: string;
   footerHtml?: string;
+  firstPage?: FirstPageParts;
+  pageNumbering?: PageNumbering | null;
 }
 
 interface RelEntry {
@@ -483,7 +486,9 @@ async function extractParagraphInlineContent(pNode: XmlNode, ctx: ParseContext):
 
   const walkInlineContainer = async (container: XmlNode): Promise<void> => {
     for (const child of container.children) {
-      if (child.tag === 'w:r') {
+      if (child.tag === 'medocs:page') {
+        html += PAGE_FIELD_HTML;
+      } else if (child.tag === 'w:r') {
         const res = await extractRunHtml(child, ctx);
         if (res.hasPageBreak) hasPageBreak = true;
         html += res.html;
@@ -505,7 +510,7 @@ async function extractParagraphInlineContent(pNode: XmlNode, ctx: ParseContext):
             html += linkInner;
           }
         }
-      } else if (child.tag === 'w:ins' || child.tag === 'w:smartTag') {
+      } else if (child.tag === 'w:ins' || child.tag === 'w:smartTag' || child.tag === 'w:fldSimple') {
         await walkInlineContainer(child);
       } else if (child.tag === 'w:sdt') {
         const sdtContent = findChild(child, 'w:sdtContent');
@@ -701,6 +706,10 @@ function parseSectPrMetadata(sectPr: XmlNode | undefined): {
   margin: 'normal' | 'narrow' | 'wide';
   headerRId?: string;
   footerRId?: string;
+  firstHeaderRId?: string;
+  firstFooterRId?: string;
+  differentFirstPage?: boolean;
+  start?: number;
 } {
   let orientation: 'portrait' | 'landscape' = 'portrait';
   let margin: 'normal' | 'narrow' | 'wide' = 'normal';
@@ -731,18 +740,64 @@ function parseSectPrMetadata(sectPr: XmlNode | undefined): {
   }
 
   const headerRefs = findChildren(sectPr, 'w:headerReference');
-  const defaultHeaderRef = headerRefs.find(r => (r.attrs['w:type'] || 'default') === 'default') || headerRefs[0];
+  const defaultHeaderRef = headerRefs.find(r => (r.attrs['w:type'] || 'default') === 'default');
   if (defaultHeaderRef) {
     headerRId = defaultHeaderRef.attrs['r:id'];
   }
 
   const footerRefs = findChildren(sectPr, 'w:footerReference');
-  const defaultFooterRef = footerRefs.find(r => (r.attrs['w:type'] || 'default') === 'default') || footerRefs[0];
+  const defaultFooterRef = footerRefs.find(r => (r.attrs['w:type'] || 'default') === 'default');
   if (defaultFooterRef) {
     footerRId = defaultFooterRef.attrs['r:id'];
   }
 
-  return { orientation, margin, headerRId, footerRId };
+  const titlePg = findChild(sectPr, 'w:titlePg');
+  return {
+    orientation, margin, headerRId, footerRId,
+    firstHeaderRId: headerRefs.find(r => r.attrs['w:type'] === 'first')?.attrs['r:id'],
+    firstFooterRId: footerRefs.find(r => r.attrs['w:type'] === 'first')?.attrs['r:id'],
+    differentFirstPage: Boolean(titlePg && !/^(?:0|false|off)$/i.test(titlePg.attrs['w:val'] ?? '1')),
+    start: Number(findChild(sectPr, 'w:pgNumType')?.attrs['w:start'] ?? 1),
+  };
+}
+
+function preservePageFields(parent: XmlNode): void {
+  const result: XmlNode[] = [];
+  const page = (): XmlNode => ({ tag: 'medocs:page', attrs: {}, children: [], text: '' });
+  const isPage = (instruction: string) => /^\s*PAGE(?:\s|$)/i.test(instruction);
+  const fieldCharacter = (node: XmlNode) => findChild(node, 'w:fldChar')?.attrs['w:fldCharType'];
+  for (let i = 0; i < parent.children.length; i++) {
+    const node = parent.children[i];
+    if (node.tag === 'w:fldSimple' && isPage(node.attrs['w:instr'] ?? '')) {
+      result.push(page());
+      continue;
+    }
+    if (node.tag === 'w:r' && fieldCharacter(node) === 'begin') {
+      let depth = 1;
+      let instruction = '';
+      let separated = false;
+      for (let end = i + 1; end < parent.children.length; end++) {
+        const part = parent.children[end];
+        const character = fieldCharacter(part);
+        if (character === 'begin') depth++;
+        if (character === 'separate' && depth === 1) separated = true;
+        if (character === 'end' && --depth === 0) {
+          if (isPage(instruction)) {
+            result.push(page());
+            i = end;
+          }
+          break;
+        }
+        if (!separated && depth === 1) {
+          for (const instructionNode of findChildren(part, 'w:instrText')) instruction += getExactText(instructionNode);
+        }
+      }
+      if (parent.children[i] !== node) continue;
+    }
+    preservePageFields(node);
+    result.push(node);
+  }
+  parent.children = result;
 }
 
 async function parseHeaderOrFooterPart(
@@ -759,6 +814,7 @@ async function parseHeaderOrFooterPart(
   const nodes = parseXml(partXml);
   const root = nodes.find(n => n.tag === 'w:hdr' || n.tag === 'w:ftr');
   if (!root) return undefined;
+  preservePageFields(root);
 
   const relsFile = zip.file(relsPath);
   const rels = parseRelationships(relsFile ? await relsFile.async('text') : undefined);
@@ -819,22 +875,30 @@ export async function parseDocxPackage(data: ArrayBuffer | Uint8Array): Promise<
   const ctx: ParseContext = { zip, rels, numberingMap, mediaCache };
 
   const sectPr = findChild(bodyNode, 'w:sectPr');
-  const { orientation, margin, headerRId, footerRId } = parseSectPrMetadata(sectPr);
+  const { orientation, margin, headerRId, footerRId, firstHeaderRId, firstFooterRId, differentFirstPage, start } = parseSectPrMetadata(sectPr);
 
   const rawBodyHtml = await convertBlockNodesToHtml(bodyNode.children, ctx);
   const html = sanitizeDocumentHtml(rawBodyHtml);
 
-  const headerPath = headerRId && rels.has(headerRId)
-    ? resolveWordTargetPath(rels.get(headerRId)!.target)
-    : 'word/header1.xml';
-  const headerRelsPath = headerPath.replace(/^word\/([^/]+)$/, 'word/_rels/$1.rels');
-  const headerHtml = await parseHeaderOrFooterPart(zip, headerPath, headerRelsPath, numberingMap, mediaCache);
+  function readPart(id?: string, fallback?: string): Promise<string | undefined> {
+    const relation = id ? rels.get(id) : undefined;
+    const path = relation ? resolveWordTargetPath(relation.target) : fallback;
+    if (!path) return Promise.resolve(undefined);
+    return parseHeaderOrFooterPart(zip, path, path.replace(/^word\/([^/]+)$/, 'word/_rels/$1.rels'), numberingMap, mediaCache);
+  }
 
-  const footerPath = footerRId && rels.has(footerRId)
-    ? resolveWordTargetPath(rels.get(footerRId)!.target)
-    : 'word/footer1.xml';
-  const footerRelsPath = footerPath.replace(/^word\/([^/]+)$/, 'word/_rels/$1.rels');
-  const footerHtml = await parseHeaderOrFooterPart(zip, footerPath, footerRelsPath, numberingMap, mediaCache);
+  const [headerHtml, footerHtml, firstHeader, firstFooter] = await Promise.all([
+    readPart(headerRId, differentFirstPage ? undefined : 'word/header1.xml'),
+    readPart(footerRId, differentFirstPage ? undefined : 'word/footer1.xml'),
+    readPart(differentFirstPage ? firstHeaderRId : undefined),
+    readPart(differentFirstPage ? firstFooterRId : undefined),
+  ]);
+  const firstPage = differentFirstPage ? { headerHtml: firstHeader ?? '', footerHtml: firstFooter ?? '' } : undefined;
+  const hideCover = Boolean(firstPage && !hasPageField(firstHeader) && !hasPageField(firstFooter));
+  const displayedStart = (start ?? 1) + (hideCover ? 1 : 0);
+  const pageNumbering = hasPageField(headerHtml) || hasPageField(footerHtml)
+    ? { hideCover, start: isPageNumberStart(displayedStart) ? displayedStart : 1 }
+    : undefined;
 
   const title = await parseCoreTitle(zip);
 
@@ -845,6 +909,8 @@ export async function parseDocxPackage(data: ArrayBuffer | Uint8Array): Promise<
     ...(title ? { title } : {}),
     ...(headerHtml ? { headerHtml } : {}),
     ...(footerHtml ? { footerHtml } : {}),
+    ...(firstPage ? { firstPage } : {}),
+    ...(pageNumbering ? { pageNumbering } : {}),
   };
 }
 

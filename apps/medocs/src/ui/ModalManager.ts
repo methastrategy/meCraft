@@ -140,6 +140,33 @@ export function renderModalsHtml(): string {
       </div>
     </div>
 
+    <div class="medoc-modal-backdrop" id="page-numbering-modal" hidden>
+      <div class="medoc-modal-card medoc-modal-card--sm" role="dialog" aria-modal="true" aria-labelledby="page-numbering-title">
+        <div class="medoc-modal-header">
+          <h2 class="medoc-modal-title" id="page-numbering-title">เลขหน้า DOCX</h2>
+          <button type="button" class="medoc-modal-close" aria-label="ปิดหน้าต่าง" id="btn-close-page-numbering">${icon('close', 18)}</button>
+        </div>
+        <div class="medoc-modal-body">
+          <div class="medoc-field-row">
+            <label><input type="checkbox" id="page-numbering-enabled" /> แสดงเลขหน้าในไฟล์ DOCX</label>
+          </div>
+          <div class="medoc-field-row">
+            <label><input type="checkbox" id="page-numbering-hide-cover" /> ซ่อนเลขที่หน้าแรก (หน้าปก)</label>
+          </div>
+          <div class="medoc-field-row">
+            <label for="page-numbering-start">เลขเริ่มต้นของหน้าที่แสดงเลข</label>
+            <input type="number" class="medoc-input" id="page-numbering-start" min="1" step="1" value="1" aria-describedby="page-numbering-help" />
+          </div>
+          <p id="page-numbering-help">ถ้าซ่อนเลขหน้าปก เลขของหน้าเนื้อหาหน้าแรกจะใช้ค่าที่ตั้งไว้</p>
+          <p id="page-numbering-error" role="alert" hidden></p>
+        </div>
+        <div class="medoc-modal-footer">
+          <button type="button" class="medoc-btn" id="btn-cancel-page-numbering">ยกเลิก</button>
+          <button type="button" class="medoc-btn medoc-btn-primary" id="btn-apply-page-numbering">ใช้การตั้งค่า</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Table Insert Modal -->
     <div class="medoc-modal-backdrop" id="table-insert-modal" hidden>
       <div class="medoc-modal-card medoc-modal-card--sm" role="dialog" aria-modal="true" aria-labelledby="table-insert-title">
@@ -237,6 +264,7 @@ export class ModalManager {
     'start-hub-modal',
     'safe-import-modal',
     'recovery-journal-modal',
+    'page-numbering-modal',
     'table-insert-modal',
     'image-insert-modal',
     'math-insert-modal',

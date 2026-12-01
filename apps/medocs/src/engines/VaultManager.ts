@@ -12,11 +12,7 @@ import {
 } from './DocxEngine.js';
 import { sanitizeDocumentHtml } from './HtmlSanitizer.js';
 import { DOCX_MIME, downloadFile, isDocumentFile, type WritableFileHandle } from './BrowserFiles.js';
-
-type ParsedDocxPackageExtended = ParsedDocxResult & {
-  headerHtml?: string;
-  footerHtml?: string;
-};
+import type { FirstPageParts, PageNumbering } from './PageNumbering.js';
 
 export type NativeSaveResult =
   | { status: 'saved'; path: string }
@@ -33,6 +29,8 @@ export interface VaultDocument {
   format?: 'markdown' | 'docx' | 'text';
   headerHtml?: string;
   footerHtml?: string;
+  firstPage?: FirstPageParts;
+  pageNumbering?: PageNumbering | null;
   margin?: 'normal' | 'narrow' | 'wide';
   orientation?: 'portrait' | 'landscape';
 }
@@ -163,7 +161,7 @@ export const THAI_OFFICIAL_MEMO_MD = `# บันทึกข้อความ
 
 <br><br>
 (ลงชื่อ)....................................................
-(นายเมธา ไตรปาพันจิตต์)
+([ชื่อผู้ลงนาม])
 สถาปนิกอาวุโสด้านระบบดิจิทัล
 `;
 
@@ -190,7 +188,7 @@ export const THAI_OFFICIAL_LETTER_MD = `<div align="center">
 <div align="right">
 
 (ลงชื่อ)....................................................
-(นายเมธา ไตรปาพันจิตต์)
+([ชื่อผู้ลงนาม])
 ผู้อำนวยการโครงการ meCraft
 
 </div>
@@ -205,7 +203,7 @@ export const THAI_MEETING_MINUTES_MD = `# รายงานการประ�
 ---
 
 ### ผู้มาประชุม
-๑. นายเมธา ไตรปาพันจิตต์ — ประธานกรรมการ
+๑. [ชื่อประธาน] — ประธานกรรมการ
 ๒. คณะที่ปรึกษาด้านสถาปัตยกรรมระบบ — กรรมการ
 ๓. ผู้แทนฝ่ายทดสอบและประกันคุณภาพ (QA) — กรรมการและเลขานุการ
 
@@ -542,12 +540,19 @@ export class VaultManager {
   public backupDocument(id: string): VaultDocument | null {
     const doc = this.documents.find(d => d.id === id);
     if (!doc) return null;
-    const base = doc.name.replace(/\.md$/, '');
-    const backupName = `${base}.bak.md`;
+    const extension = doc.format === 'docx' ? 'docx' : doc.format === 'text' ? 'txt' : 'md';
+    const base = doc.name.replace(/\.(docx|md|markdown|txt)$/i, '');
     const backupDoc: VaultDocument = {
       id: `doc-bak-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      name: backupName,
+      name: `${base}.bak.${extension}`,
       content: doc.content,
+      format: doc.format,
+      headerHtml: doc.headerHtml,
+      footerHtml: doc.footerHtml,
+      firstPage: doc.firstPage && { ...doc.firstPage },
+      pageNumbering: doc.pageNumbering && { ...doc.pageNumbering },
+      margin: doc.margin,
+      orientation: doc.orientation,
       lastModified: Date.now(),
       isDirty: false,
     };
@@ -643,6 +648,16 @@ export class VaultManager {
     this.flushPersist();
   }
 
+  public updateDocumentPageNumbering(id: string, settings: PageNumbering | null): void {
+    const doc = this.documents.find(entry => entry.id === id);
+    if (!doc || doc.pageNumbering === settings) return;
+    if (settings && doc.pageNumbering?.start === settings.start && doc.pageNumbering.hideCover === settings.hideCover) return;
+    doc.pageNumbering = settings ? { ...settings } : null;
+    doc.lastModified = Date.now();
+    doc.isDirty = true;
+    this.flushPersist();
+  }
+
   public markSaved(id: string): void {
     const doc = this.documents.find(d => d.id === id);
     if (doc) {
@@ -684,11 +699,11 @@ export class VaultManager {
     const lowerName = file.name.toLowerCase();
     const isDocx = lowerName.endsWith('.docx');
     let content: string;
-    let parsedPkg: ParsedDocxPackageExtended | null = null;
+    let parsedPkg: ParsedDocxResult | null = null;
 
     if (isDocx) {
       const buffer = await file.arrayBuffer();
-      parsedPkg = (await parseDocxPackage(buffer)) as ParsedDocxPackageExtended;
+      parsedPkg = await parseDocxPackage(buffer);
       content = sanitizeDocumentHtml(parsedPkg.html);
     } else {
       const rawText = await file.text();
@@ -708,6 +723,8 @@ export class VaultManager {
       if (parsedPkg.orientation) doc.orientation = parsedPkg.orientation;
       if (parsedPkg.headerHtml !== undefined) doc.headerHtml = sanitizeDocumentHtml(parsedPkg.headerHtml);
       if (parsedPkg.footerHtml !== undefined) doc.footerHtml = sanitizeDocumentHtml(parsedPkg.footerHtml);
+      doc.firstPage = parsedPkg.firstPage;
+      doc.pageNumbering = parsedPkg.pageNumbering;
     }
     this.flushPersist();
     return doc;
@@ -731,7 +748,9 @@ export class VaultManager {
       orientation: options?.orientation ?? doc.orientation,
       headerHtml: options?.headerHtml ?? doc.headerHtml,
       footerHtml: options?.footerHtml ?? doc.footerHtml,
-    } as DocxExportOptions & { headerHtml?: string; footerHtml?: string };
+      firstPage: doc.firstPage,
+      pageNumbering: doc.pageNumbering,
+    } satisfies DocxExportOptions;
     const bytes = await exportHtmlToDocx(htmlToExport, exportOptions);
 
     if (typeof window !== 'undefined' && window.document) {
@@ -745,8 +764,8 @@ export class VaultManager {
     try {
       const { save } = await import('@tauri-apps/plugin-dialog');
       const { writeFile } = await import('@tauri-apps/plugin-fs');
-      const ext = fileName.match(/\.(docx|md|markdown|txt)$/i)?.[1].toLowerCase() ?? 'md';
-      const label = ext === 'docx' ? 'Word' : ext === 'txt' ? 'Plain text' : 'Markdown';
+      const ext = fileName.match(/\.(docx|md|markdown|txt|pdf)$/i)?.[1].toLowerCase() ?? 'md';
+      const label = ext === 'pdf' ? 'PDF' : ext === 'docx' ? 'Word' : ext === 'txt' ? 'Plain text' : 'Markdown';
       const filePath = existingPath ?? await save({
         defaultPath: fileName,
         filters: [

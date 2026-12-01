@@ -31,7 +31,7 @@ const ALLOWED_ATTRS = new Set<string>([
   'href', 'target', 'rel',
   'src', 'alt', 'width', 'height',
   'colspan', 'rowspan',
-  'data-page-break', 'data-latex', 'data-math',
+  'data-page-break', 'data-page-number', 'data-latex', 'data-math',
   'contenteditable',
 ]);
 

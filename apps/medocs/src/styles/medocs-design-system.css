@@ -56,6 +56,9 @@
   --medoc-radius-sm: 6px;
   --medoc-radius-md: 8px;
   --medoc-radius-lg: 12px;
+  --medoc-space-1: 4px;
+  --medoc-space-2: 8px;
+  --medoc-control-hit: 28px;
 }
 
 *, *::before, *::after {
@@ -308,7 +311,17 @@ html, body {
   padding: 0 16px;
   background: var(--medoc-bg-surface);
   border-bottom: 1px solid var(--medoc-border);
+}
+
+.medoc-ribbon-tabs {
+  display: flex;
+  gap: var(--medoc-space-1);
+  min-width: 0;
   overflow-x: auto;
+}
+
+.medoc-ribbon-tab:focus-visible {
+  outline-offset: -2px;
 }
 
 .medoc-ribbon-tab {
@@ -345,6 +358,7 @@ html, body {
 
 .medoc-ribbon-compact-toggle {
   margin-inline-start: auto;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1009,6 +1023,108 @@ html, body {
   margin: 0 0 8px 0;
 }
 
+@font-face {
+  font-family: "meDocs Sarabun";
+  src: url("/fonts/Sarabun-Regular.ttf") format("truetype");
+  font-weight: 400;
+}
+@font-face {
+  font-family: "meDocs Sarabun";
+  src: url("/fonts/Sarabun-Bold.ttf") format("truetype");
+  font-weight: 700;
+}
+@font-face {
+  font-family: "meDocs Sarabun";
+  src: url("/fonts/Sarabun-Italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400;
+}
+@font-face {
+  font-family: "meDocs Sarabun";
+  src: url("/fonts/Sarabun-BoldItalic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 700;
+}
+
+.medoc-a4-stack {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.medoc-a4-measure {
+  position: fixed;
+  inset: 0 auto auto -20000px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.medoc-a4-card {
+  --paper-margin: 25.4mm;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  padding: var(--paper-margin);
+  background: #fff;
+  color: #0f172a;
+  box-shadow: var(--medoc-shadow-paper);
+}
+
+.medoc-a4-card[data-orientation="landscape"] { width: 297mm; height: 210mm; }
+.medoc-a4-card[data-margin="narrow"] { --paper-margin: 12.7mm; }
+.medoc-a4-card[data-margin="wide"] { --paper-margin: 38.1mm; }
+
+.medoc-a4-card :is(.medoc-a4-header, .medoc-a4-footer, .medoc-a4-number, .medoc-a4-body) {
+  font-family: "meDocs Sarabun", sans-serif;
+}
+
+.medoc-a4-card .medoc-a4-body {
+  display: flow-root;
+  min-height: 0;
+  overflow: hidden;
+  color: #0f172a;
+}
+
+.medoc-a4-header,
+.medoc-a4-footer {
+  grid-column: 1;
+  line-height: 1.35;
+  font-size: 12pt;
+  max-height: 35mm;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.medoc-a4-header:not(:empty) { padding-bottom: 3mm; }
+.medoc-a4-footer:not(:empty) { padding-top: 3mm; }
+
+.medoc-a4-number {
+  position: absolute;
+  inset-inline: var(--paper-margin);
+  bottom: calc(var(--paper-margin) * 0.35);
+  text-align: center;
+  color: #475569;
+  font-size: 10pt;
+  line-height: 1.2;
+}
+
+.medoc-a4-card .medoc-a4-body img { max-height: 140mm; object-fit: contain; }
+.medoc-paper-viewport [hidden] { display: none; }
+
+#page-numbering-help,
+#page-numbering-error {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#page-numbering-help { color: var(--medoc-text-muted); }
+#page-numbering-error { color: var(--medoc-danger); }
+
 .medoc-paper-page h1 {
   font-size: 24pt;
   font-weight: 700;
@@ -1351,6 +1467,43 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.medoc-page-navigation:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--medoc-space-1);
+  white-space: nowrap;
+}
+
+.medoc-status-control {
+  min-width: var(--medoc-control-hit);
+  min-height: var(--medoc-control-hit);
+  padding: 0 var(--medoc-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--medoc-radius-sm);
+  background: transparent;
+  color: var(--medoc-text-muted);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.medoc-status-control:hover:not(:disabled) {
+  color: var(--medoc-accent);
+  background: var(--medoc-accent-dim);
+}
+
+.medoc-status-control:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.medoc-status-control[hidden] { display: none; }
+
+.medoc-status-control:focus-visible {
+  outline-offset: -2px;
 }
 
 .medoc-zoom-control {
@@ -1852,6 +2005,25 @@ html, body {
 }
 
 @media (max-width: 620px) {
+  .medoc-statusbar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: var(--medoc-space-1) var(--medoc-space-2);
+    padding: var(--medoc-space-1) var(--medoc-space-2);
+  }
+  .medoc-status-left,
+  .medoc-status-right {
+    gap: var(--medoc-space-2);
+    flex-wrap: wrap;
+  }
+  #status-language { display: none; }
+  .medoc-shell[data-view-mode="pages"] .medoc-sidebar {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 15;
+    box-shadow: var(--medoc-shadow-paper);
+  }
   .medoc-brand {
     flex-basis: 100%;
   }
@@ -1981,4 +2153,23 @@ html, body {
     break-inside: avoid;
     page-break-inside: avoid;
   }
+
+  .medoc-paper-viewport > [hidden],
+  .medoc-a4-measure {
+    display: none !important;
+  }
+
+  .medoc-a4-stack:not([hidden]) {
+    display: block;
+    zoom: 1 !important;
+  }
+
+  .medoc-a4-card {
+    box-shadow: none;
+    break-inside: avoid;
+    break-after: page;
+  }
+
+  .medoc-a4-card:last-child { break-after: auto; }
+  .medoc-a4-card .medoc-a4-body { overflow: hidden !important; }
 }
