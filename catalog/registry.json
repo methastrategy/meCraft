@@ -385,7 +385,7 @@
         "th": "แก้ไขเอกสารบนหน้ากระดาษ A4 เสมือนจริงทั้งบนเว็บและเดสก์ท็อป เปิด/บันทึกไฟล์ Word (.docx) ครบทั้งตาราง รูปภาพ รายการ และหัวท้ายกระดาษ ตัดคำภาษาไทยแม่นยำ พร้อมสมการ KaTeX ในเครื่อง 100%"
       },
       "status": "active",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "icon": "doc",
       "image": "/branding/medoc-wide.webp",
       "accentColor": "#0d9488",
@@ -443,12 +443,24 @@
           "type": "windows-exe",
           "stability": "stable",
           "arch": "x64",
-          "version": "1.0.4",
-          "releaseTag": "v1.0.4",
-          "url": "https://github.com/methastrategy/meCraft/releases/download/v1.0.4/medoc.exe",
-          "sizeBytes": 103988736,
-          "sha256": "744e3a9ae5b61c63171c77aa9cfeee878a7420b7dd4fbb1355c6e486c6d06ef7",
+          "version": "1.0.5",
+          "releaseTag": "medocs-v1.0.5",
+          "url": "https://github.com/methastrategy/meCraft/releases/download/medocs-v1.0.5/medoc.exe",
+          "sizeBytes": 13255680,
+          "sha256": "4f881c3fa2a0b8669c574246b46e0d96a7947e8aca4e2ed076f36b33b8b948ca",
           "launcherManaged": true
+        },
+        {
+          "platform": "windows",
+          "type": "windows-exe",
+          "stability": "stable",
+          "arch": "x64",
+          "version": "1.0.5",
+          "releaseTag": "medocs-v1.0.5",
+          "url": "https://github.com/methastrategy/meCraft/releases/download/medocs-v1.0.5/meDocs_1.0.5_x64-setup.exe",
+          "sizeBytes": 4398320,
+          "sha256": "22e8420063f851cfc820100931343565410165beefac69b6b4e8b191864ff608",
+          "launcherManaged": false
         }
       ]
     },

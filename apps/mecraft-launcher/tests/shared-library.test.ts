@@ -16,6 +16,7 @@ import {
   getRecommendedChannel,
   parseCatalogV2,
   parseProductRoute,
+  type CatalogChannel,
   type CatalogProduct,
 } from '../src/catalog';
 import {
@@ -39,15 +40,16 @@ describe('Shared Product Catalog v2 & Build Validation', () => {
       // Legacy v1 reader must still parse v1.json cleanly (both medocs and legacy medoc alias)
       const parsedV1 = parseMeDocCatalog(v1);
       expect(parsedV1).not.toBeNull();
-      expect(parsedV1?.version).toBe('1.0.4');
-      expect(parsedV1?.sizeBytes).toBe(103988736);
+      const managed = v2.products.find((product: CatalogProduct) => product.id === 'medocs')?.channels.find((channel: CatalogChannel) => channel.launcherManaged);
+      expect(managed).toBeDefined();
+      expect(parsedV1).toMatchObject({ version: managed!.version, sizeBytes: managed!.sizeBytes, sha256: managed!.sha256 });
       expect(v1.packages.some((pkg: any) => pkg.appId === 'medoc')).toBe(true);
       expect(v1.packages.some((pkg: any) => pkg.appId === 'medocs')).toBe(true);
 
       // v2 reader must parse v2.json cleanly
       const parsedV2 = parseCatalogV2(JSON.parse(fs.readFileSync(path.join(tmpDir, 'v2.json'), 'utf8')));
       expect(parsedV2).not.toBeNull();
-      expect(getMeDocPackageFromCatalogV2(parsedV2)?.version).toBe('1.0.4');
+      expect(getMeDocPackageFromCatalogV2(parsedV2)).toEqual(parsedV1);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -211,7 +213,13 @@ describe('Shared Product Catalog v2 & Build Validation', () => {
 
       const medocDetail = renderProductDetailView(medoc, { lang: 'th', isDesktop: true, localStatus: { installed: true, version: '1.0.4', exePath: 'C:\\meCraft\\medocs-1.0.4.exe' }, meDocAction: 'open' });
       expect(medocDetail).toContain('เปิด meDocs');
-      expect(medocDetail).toContain('744e3a9ae5b61c63171c77aa9cfeee878a7420b7dd4fbb1355c6e486c6d06ef7');
+      const managed = medoc.channels.find((channel: CatalogChannel) => channel.launcherManaged)!;
+      const installer = medoc.channels.find((channel: CatalogChannel) => channel.platform === 'windows' && !channel.launcherManaged)!;
+      expect(medocDetail).toContain(managed.sha256);
+      expect(medocDetail).not.toContain(installer.url);
+      const webDetail = renderProductDetailView(medoc, { lang: 'th', isDesktop: false });
+      expect(webDetail).toContain(installer.url);
+      expect(webDetail).not.toContain(managed.url);
 
       const retryDetail = renderProductDetailView(medoc, { lang: 'th', isDesktop: true, localStatus: { installed: false }, meDocAction: 'retry' });
       expect(retryDetail).toContain('ลองใหม่');

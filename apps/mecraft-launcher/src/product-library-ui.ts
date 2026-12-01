@@ -258,8 +258,13 @@ export function renderProductDetailView(
 ): string {
   const th = opts.lang === 'th';
   const clientPlatform = opts.isDesktop ? 'windows' : detectClientPlatform();
-  const recommended = getRecommendedChannel(product, clientPlatform);
-  const otherChannels = product.channels.filter(c => c !== recommended);
+  const windowsChannels = product.channels.filter(channel => channel.platform === 'windows');
+  const preferredWindows = windowsChannels.find(channel => Boolean(channel.launcherManaged) === opts.isDesktop);
+  const channels = windowsChannels.some(channel => channel.launcherManaged) && preferredWindows
+    ? product.channels.filter(channel => channel.platform !== 'windows' || channel === preferredWindows)
+    : product.channels;
+  const recommended = getRecommendedChannel({ ...product, channels }, clientPlatform);
+  const otherChannels = channels.filter(channel => channel !== recommended);
   const imgSrc =
     product.id === 'medocs'
       ? '/branding/preview-medocs.webp'

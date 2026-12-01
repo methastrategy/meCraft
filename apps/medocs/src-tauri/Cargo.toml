@@ -1,6 +1,6 @@
 [package]
 name = "medocs"
-version = "1.0.0"
+version = "1.0.5"
 description = "meDocs Studio — Distraction-Free Pro Writing & KaTeX Typography Studio"
 authors = ["Metha Triparpanchit"]
 license = "MIT"
