@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **meCraft Launcher 1.14** reports Windows uninstall failures when meDocs is still running. Closing meDocs allows uninstall to complete while retaining documents for reinstall.
+
 ## [1.1.0] — 2026-11-25
 ### Added
 - **15 Standalone Windows Desktop Installers**: Built dedicated Tauri v2 Windows setup executables (`*_1.0.0_x64-setup.exe`) and portable binaries for all 15 suite applications in `dist-artifacts/` and `public/downloads.html`.

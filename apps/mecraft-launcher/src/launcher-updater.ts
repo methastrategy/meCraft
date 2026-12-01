@@ -1,5 +1,9 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 
+export function formatLauncherVersion(version: string | undefined): string {
+  return version?.replace(/^(\d+\.\d+)\.0$/, '$1') ?? '';
+}
+
 export type LauncherUpdateEvent =
   | { status: 'checking' | 'installing' | 'current' }
   | { status: 'downloading'; downloaded: number; total: number };

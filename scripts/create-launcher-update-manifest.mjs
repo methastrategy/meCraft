@@ -57,7 +57,7 @@ const sha256 = createHash('sha256').update(await readFile(installer)).digest('he
 const manifest = {
   version,
   channel,
-  notes: `meCraft ${version}`,
+  notes: `meCraft ${version.replace(/^(\d+\.\d+)\.0$/, '$1')}`,
   pub_date: new Date().toISOString(),
   platforms: {
     'windows-x86_64': { url: downloadUrl, signature, size, sha256, publisher_thumbprint: publisher },

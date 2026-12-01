@@ -1,10 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-vi.mock('../src/launcher-updater', () => ({ runLauncherUpdate: vi.fn(), takeLauncherUpdateResult: vi.fn().mockResolvedValue(null), clearLauncherUpdateResult: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../src/launcher-updater', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/launcher-updater')>(),
+  runLauncherUpdate: vi.fn(),
+  takeLauncherUpdateResult: vi.fn().mockResolvedValue(null),
+  clearLauncherUpdateResult: vi.fn().mockResolvedValue(undefined),
+}));
+import { formatLauncherVersion } from '../src/launcher-updater';
 import { setupMockDom } from '../../../packages/studio-shell/tests/mock-dom';
 import {
   getDefaultCatalog,
   createLauncherBridge,
   clearAllStorage,
+  compareSemver,
   formatBytes,
   formatSpeed,
   type AppCatalogItem,
@@ -36,6 +43,12 @@ import { ALL_STUDIOS } from '../src/studio-runner';
 describe('meCraft Launcher Core & Catalog Engine', () => {
   beforeEach(() => {
     clearAllStorage();
+  });
+
+  it('shows the short Launcher release version while comparing full semantic versions', () => {
+    expect(formatLauncherVersion('1.14.0')).toBe('1.14');
+    expect(formatLauncherVersion('1.0.13')).toBe('1.0.13');
+    expect(compareSemver('1.14.0', '1.0.13')).toBeGreaterThan(0);
   });
 
   it('loads default apps catalog with proper branding and categories', () => {

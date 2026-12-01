@@ -37,7 +37,7 @@ import { detectStudioRoute, mountStudio } from './studio-runner';
 import { fetchMeDocPackage, meDocPrimaryAction, type MeDocPackage } from './medoc-package';
 import { version as packageVersion } from '../package.json';
 let launcherVersion = packageVersion;
-import { clearLauncherUpdateResult, takeLauncherUpdateResult } from './launcher-updater';
+import { clearLauncherUpdateResult, formatLauncherVersion, takeLauncherUpdateResult } from './launcher-updater';
 import catalogSeed from '../../../catalog/registry.json';
 import {
   DEFAULT_DESKTOP_CATALOG_V2_URL,
@@ -246,6 +246,8 @@ const PORTAL_I18N: Record<'en' | 'th', PortalTranslations> = {
 };
 
 const SUITE_DOWNLOAD_URL = '/downloads/';
+const publishedSuite = catalogSeed.products.find(product => product.id === 'mecraft')!;
+const publishedWindowsInstaller = publishedSuite.channels.find(channel => channel.platform === 'windows')!;
 
 export interface ReleaseBinaryItem {
   id: string;
@@ -271,15 +273,15 @@ export const RELEASE_BINARIES: ReleaseBinaryItem[] = [
     id: 'mecraft-suite',
     name: 'meCraft Installer',
     category: { en: 'All-in-One Creative & Document Suite', th: 'ชุดโปรแกรมสร้างสรรค์และจัดการเอกสารครบวงจร' },
-    version: '1.0.13',
+    version: formatLauncherVersion(publishedWindowsInstaller.version),
     releaseDate: { en: 'Check the download page', th: 'ตรวจสอบบนหน้าดาวน์โหลด' },
-    fileName: 'meCraft_1.0.13_x64-setup.exe',
-    fileSize: '91.7 MB',
+    fileName: new URL(publishedWindowsInstaller.url).pathname.split('/').pop()!,
+    fileSize: ((publishedWindowsInstaller.sizeBytes ?? 0) / 1024 ** 2).toFixed(1) + ' MB',
     downloadUrl: SUITE_DOWNLOAD_URL,
     isSuite: true,
     status: 'active',
     architecture: 'Windows 11 / 10 (64-bit x64)',
-    sha256: 'ba19fda74f8c978abd6a04b868aac4a0b1cc79622a109d191fbc668e1fe52a32',
+    sha256: publishedWindowsInstaller.sha256 ?? '',
     accentColor: '#d4af37',
     glowColor: 'rgba(212, 175, 55, 0.4)',
     highlights: {
@@ -2318,7 +2320,7 @@ console.log(initializeStudio(pdfStudio));`,
     const th = this.lang === 'th';
     switch (this.launcherUpdateState) {
       case 'checking': return th ? 'กำลังตรวจสอบอัปเดต meCraft…' : 'Checking for meCraft updates…';
-      case 'available': return th ? `มี meCraft v${this.updateInfo?.latestVersion} ให้ดาวน์โหลด` : `meCraft v${this.updateInfo?.latestVersion} is available to download`;
+      case 'available': return th ? `มี meCraft v${formatLauncherVersion(this.updateInfo?.latestVersion)} ให้ดาวน์โหลด` : `meCraft v${formatLauncherVersion(this.updateInfo?.latestVersion)} is available to download`;
       case 'downloading': return th
         ? `กำลังดาวน์โหลดอัปเดต${this.launcherUpdatePercent === null ? '…' : ` ${this.launcherUpdatePercent}%`}`
         : `Downloading update${this.launcherUpdatePercent === null ? '…' : ` ${this.launcherUpdatePercent}%`}`;
@@ -2452,13 +2454,13 @@ console.log(initializeStudio(pdfStudio));`,
         this.steamUpdateStep = 4;
         this.steamUpdateProgress = 12;
         this.steamUpdateStatus = isTh
-          ? `พบเวอร์ชันใหม่ v${info.latestVersion}! กำลังดาวน์โหลดอัปเดตอัตโนมัติ...`
-          : `New version v${info.latestVersion} detected! Auto-downloading silent patch...`;
+          ? `พบเวอร์ชันใหม่ v${formatLauncherVersion(info.latestVersion)}! กำลังดาวน์โหลดอัปเดตอัตโนมัติ...`
+          : `New version v${formatLauncherVersion(info.latestVersion)} detected! Auto-downloading silent patch...`;
         this.steamUpdateSubstatus = isTh
           ? 'กำลังสตรีมแพ็กเกจติดตั้งความเร็วสูงผ่าน CDN...'
           : 'High-speed package streaming via CDN mirror...';
         this.steamUpdateLogs.push(
-          `[${new Date().toLocaleTimeString()}] Steam Auto-Updater: Found v${info.latestVersion}. Initiating silent patch...`
+          `[${new Date().toLocaleTimeString()}] Steam Auto-Updater: Found v${formatLauncherVersion(info.latestVersion)}. Initiating silent patch...`
         );
         this.render();
         this.attachListeners();
@@ -3177,7 +3179,7 @@ console.log(initializeStudio(pdfStudio));`,
     <header class="ws-titlebar" data-tauri-drag-region>
       <div class="ws-titlebar-left" data-tauri-drag-region>
         <img src="./branding/mecraft-suite.png" class="ws-titlebar-icon" alt="" onerror="this.style.display='none'" />
-        <span class="ws-titlebar-text" data-tauri-drag-region>meCraft (${launcherVersion})</span>
+        <span class="ws-titlebar-text" data-tauri-drag-region>meCraft (${formatLauncherVersion(launcherVersion)})</span>
         <span class="ws-titlebar-badge" data-tauri-drag-region style="font-size: 10px; font-weight: 700; color: #d4af37; background: rgba(212, 175, 55, 0.15); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 4px; padding: 1px 6px; margin-left: 8px;">OFFICIAL SUITE</span>
       </div>
       <div class="ws-titlebar-controls">
@@ -3246,7 +3248,7 @@ console.log(initializeStudio(pdfStudio));`,
         ${this.updateInfo?.hasUpdate ? `
           <button type="button" class="ws-update-banner" id="ws-btn-update" aria-label="Update Available">
             <span class="ws-pulse-dot"></span>
-            <span>🚀 ${isTh ? `อัปเดต v${escapeHtml(this.updateInfo.latestVersion)}` : `Update v${escapeHtml(this.updateInfo.latestVersion)}`}</span>
+            <span>🚀 ${isTh ? `อัปเดต v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))}` : `Update v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))}`}</span>
           </button>
         ` : ''}
 
@@ -4016,7 +4018,7 @@ console.log(initializeStudio(pdfStudio));`,
       <div class="ws-vault-grid">
         <div class="ws-vault-card">
           <h2>${isTh ? 'อัปเดตโปรแกรม' : 'Software updates'}</h2>
-          <p>${isTh ? 'เวอร์ชันปัจจุบัน' : 'Current version'} · v${launcherVersion}</p>
+          <p>${isTh ? 'เวอร์ชันปัจจุบัน' : 'Current version'} · v${formatLauncherVersion(launcherVersion)}</p>
           <div class="ws-vault-status-row">
             <span role="status" id="ws-launcher-update-settings">${escapeHtml(this.launcherUpdateMessage())}</span>
             <button type="button" class="ws-btn-primary" id="ws-btn-check-update-vault" ${['checking', 'downloading', 'installing', 'recovery_required'].includes(this.launcherUpdateState) ? 'disabled' : ''}>
@@ -4072,12 +4074,12 @@ console.log(initializeStudio(pdfStudio));`,
         <div class="update-version-card" style="display: flex; align-items: center; justify-content: space-around; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 14px 18px; margin: 18px 0;">
           <div class="version-badge-col" style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
             <span class="version-label" style="font-size: 11px; color: #94a3b8;">${this.lang === 'th' ? 'เวอร์ชันที่ใช้อยู่' : 'Installed Version'}</span>
-            <span class="version-val current" style="font-size: 16px; font-weight: 700; color: #cbd5e1; font-family: 'JetBrains Mono', monospace;">v${escapeHtml(currentVersion)}</span>
+            <span class="version-val current" style="font-size: 16px; font-weight: 700; color: #cbd5e1; font-family: 'JetBrains Mono', monospace;">v${escapeHtml(formatLauncherVersion(currentVersion))}</span>
           </div>
           <div class="version-arrow" style="font-size: 18px; color: #60a5fa;" aria-hidden="true">➔</div>
           <div class="version-badge-col" style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
             <span class="version-label" style="font-size: 11px; color: #60a5fa;">${this.lang === 'th' ? 'เวอร์ชันใหม่ล่าสุด' : 'Latest Release'}</span>
-            <span class="version-val latest" style="font-size: 16px; font-weight: 700; color: #38bdf8; font-family: 'JetBrains Mono', monospace;">v${escapeHtml(latestVersion)}</span>
+            <span class="version-val latest" style="font-size: 16px; font-weight: 700; color: #38bdf8; font-family: 'JetBrains Mono', monospace;">v${escapeHtml(formatLauncherVersion(latestVersion))}</span>
             <span class="version-tag-new" style="font-size: 9px; font-weight: 800; background: #0284c7; color: #fff; padding: 1px 6px; border-radius: 4px;">NEW RELEASE</span>
           </div>
         </div>
@@ -4085,7 +4087,7 @@ console.log(initializeStudio(pdfStudio));`,
         <!-- Changelog Section -->
         <div class="update-changelog-section" style="background: rgba(11, 17, 33, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; max-height: 140px; overflow-y: auto;">
           <div class="changelog-header" style="font-size: 12px; font-weight: 600; color: #e2e8f0; margin-bottom: 8px;">
-            <span>📋 ${this.lang === 'th' ? `รายการปรับปรุงในเวอร์ชัน v${escapeHtml(latestVersion)} (${escapeHtml(releaseDate)})` : `What's New in v${escapeHtml(latestVersion)} (${escapeHtml(releaseDate)})`}</span>
+            <span>📋 ${this.lang === 'th' ? `รายการปรับปรุงในเวอร์ชัน v${escapeHtml(formatLauncherVersion(latestVersion))} (${escapeHtml(releaseDate)})` : `What's New in v${escapeHtml(formatLauncherVersion(latestVersion))} (${escapeHtml(releaseDate)})`}</span>
           </div>
           <ul class="changelog-list" style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px;">
             ${changelog.map(item => `
@@ -5992,9 +5994,9 @@ console.log(initializeStudio(pdfStudio));`,
 
         <div class="portal-header-actions">
           ${(this.isDesktopMode() && this.updateInfo?.hasUpdate) ? `
-            <button type="button" class="portal-update-pill" id="header-btn-update" aria-label="Software update available" title="${this.lang === 'th' ? `ตรวจพบเวอร์ชันใหม่ v${escapeHtml(this.updateInfo.latestVersion)} คลิกเพื่ออัปเดต` : `New version v${escapeHtml(this.updateInfo.latestVersion)} available. Click to update.`}">
+            <button type="button" class="portal-update-pill" id="header-btn-update" aria-label="Software update available" title="${this.lang === 'th' ? `ตรวจพบเวอร์ชันใหม่ v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))} คลิกเพื่ออัปเดต` : `New version v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))} available. Click to update.`}">
               <span class="update-pulse-dot"></span>
-              <span>🚀 ${this.lang === 'th' ? `อัปเดต v${escapeHtml(this.updateInfo.latestVersion)}` : `Update v${escapeHtml(this.updateInfo.latestVersion)}`}</span>
+              <span>🚀 ${this.lang === 'th' ? `อัปเดต v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))}` : `Update v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))}`}</span>
             </button>
           ` : ''}
 
