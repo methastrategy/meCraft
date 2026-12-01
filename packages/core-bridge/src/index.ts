@@ -600,10 +600,11 @@ export function createLauncherBridge(): LauncherBridge {
       if (isTauriEnv) {
         try {
           const { invoke } = await import('@tauri-apps/api/core');
-          await invoke('uninstall_app', { appId });
-          return { success: true };
+          const uninstalled = await invoke<boolean>('uninstall_app', { appId });
+          return { success: uninstalled === true };
         } catch (e) {
           console.warn('[LauncherBridge] uninstallApp failed:', e);
+          return { success: false };
         }
       }
 
