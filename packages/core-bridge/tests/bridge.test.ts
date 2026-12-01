@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   formatBytes,
   formatSpeed,
@@ -48,6 +48,31 @@ describe('@mecraft/core-bridge', () => {
 
       const docApp = catalog.find((c) => c.id === 'medocs')!;
       expect(docApp.inDevelopment).toBe(true);
+    });
+  });
+
+  describe('LauncherBridge desktop uninstall', () => {
+    it.each([true, false])('returns the native uninstall result %s', async (result) => {
+      const invoke = vi.fn().mockResolvedValue(result);
+      vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke } });
+      try {
+        await expect(createLauncherBridge().uninstallApp('medocs')).resolves.toEqual({ success: result });
+        expect(invoke).toHaveBeenCalledWith('uninstall_app', { appId: 'medocs' }, undefined);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('reports failure when Windows refuses to remove the running app', async () => {
+      const invoke = vi.fn().mockRejectedValue('Access is denied. (os error 5)');
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke } });
+      try {
+        await expect(createLauncherBridge().uninstallApp('medocs')).resolves.toEqual({ success: false });
+      } finally {
+        vi.unstubAllGlobals();
+        warn.mockRestore();
+      }
     });
   });
 

@@ -3915,9 +3915,15 @@ console.log(initializeStudio(pdfStudio));`,
       }
     } catch (error) {
       this.meDocError = true;
-      this.meDocMessage = th
-        ? 'ทำรายการไม่สำเร็จ ปิด meDocs หากเปิดอยู่ แล้วลองอีกครั้ง'
-        : 'Could not complete the action. Close meDocs if it is running, then try again.';
+      if (action === 'uninstall') {
+        this.meDocMessage = th
+          ? 'ถอนการติดตั้ง meDocs ไม่สำเร็จ ปิด meDocs หากยังเปิดอยู่ แล้วลองอีกครั้ง'
+          : 'Could not uninstall meDocs. Close meDocs if it is running, then try again.';
+      } else {
+        this.meDocMessage = th
+          ? 'ทำรายการไม่สำเร็จ ปิด meDocs หากเปิดอยู่ แล้วลองอีกครั้ง'
+          : 'Could not complete the action. Close meDocs if it is running, then try again.';
+      }
       console.warn('[meCraft:meDocs]', error);
     } finally {
       try {
