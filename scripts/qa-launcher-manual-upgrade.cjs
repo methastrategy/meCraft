@@ -23,6 +23,16 @@ async function launch(qa,profile='current',offline=false,exe=path.join(qa,'relea
  const profileDir=nativeProfile ? path.join(appdata,'com.mecraft.medocs') : path.join(qa,'webview-'+profile);
  await fs.mkdir(appdata,{recursive:true});
  const env={...process.env,LOCALAPPDATA:appdata,WEBVIEW2_USER_DATA_FOLDER:profileDir,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port};
+ if(nativeProfile){
+   const policy=String.raw`HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2`;
+   for(const image of ['mecraft-launcher.exe','medoc.exe']){
+     await run('reg.exe',['add',policy+'\\AdditionalBrowserArguments','/v',image,'/t','REG_SZ','/d','--remote-debugging-port='+port,'/f'],{windowsHide:true,timeout:10000});
+     await run('reg.exe',['add',policy+'\\UserDataFolder','/v',image,'/t','REG_SZ','/d',profileDir,'/f'],{windowsHide:true,timeout:10000});
+   }
+   delete env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS;
+   delete env.WEBVIEW2_USER_DATA_FOLDER;
+ }
+
  if(offline){
    const dead=await freePort();
    env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS+=` --proxy-server=http://127.0.0.1:${dead} --proxy-bypass-list=tauri.localhost;localhost;127.0.0.1`;
@@ -34,7 +44,7 @@ async function launch(qa,profile='current',offline=false,exe=path.join(qa,'relea
  const list=async()=> (await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).filter(x=>x.type==='page'&&x.url!=='about:blank');
  const apps=path.join(appdata,'meCraft','apps');
  try {
-   const page=await waitFor(async()=> (await list())[0],'Launcher WebView');
+   const page=await waitFor(async()=> (await list())[0],'Launcher WebView',60000);
    const ui=await connect(page);
    await waitFor(()=>ui.evaluate('!!window.__TAURI_INTERNALS__ && !!document.querySelector("#app").firstElementChild'),'Launcher UI');
    return {ui,port,qa,apps,list,child,close:async()=>{ui.close();child.kill();await Promise.race([exit,sleep(2000)]);}};
@@ -114,6 +124,7 @@ async function setup(exe, expected) {
   env:{...process.env,MECRAFT_QA_INSTALLED:installer},timeout:15000,windowsHide:true
  });
  assert.match(stdout.trim(),expected);
+ console.log('PASS Windows setup installed '+stdout.trim()+' to the per-user Launcher path');
  return installer;
 }
 
