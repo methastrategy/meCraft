@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **meCraft Launcher 1.14.2** opens meIDE from Available, keeps meDocs feedback on meDocs, and aligns the web studio count with the catalog.
 - **meCraft Launcher 1.14.1** removes the suite badge and keeps the Windows library focused on studios. Available contains meDocs and meIDE, and the web catalog uses the official studio links.
 - **meCraft Launcher 1.14** reports Windows uninstall failures when meDocs is still running. Closing meDocs allows uninstall to complete while retaining documents for reinstall.
 

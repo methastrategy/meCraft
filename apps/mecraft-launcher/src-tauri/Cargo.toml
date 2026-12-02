@@ -1,6 +1,6 @@
 [package]
 name = "mecraft-launcher"
-version = "1.14.1"
+version = "1.14.2"
 description = "meCraft Central Creative Hub & Dynamic Downloader Launcher"
 authors = ["Metha Triparpanchit"]
 license = "MIT"

@@ -505,13 +505,9 @@ describe('meCraft Launcher Core & Catalog Engine', () => {
       expect(wsInput.getAttribute('value')).toBe('&quot; onfocus=&quot;alert(1)&quot; data-x=&quot;');
     });
 
-    it('keeps PORTAL_I18N studio counts synchronized with SHOWCASE_APPS.length', () => {
-      const count = SHOWCASE_APPS.length;
-      expect(count).toBe(18);
-      expect(TRANSLATIONS.en.appsCount).toBe(`${count} Apps`);
-      expect(TRANSLATIONS.en.filterAll).toBe(`All (${count})`);
-      expect(TRANSLATIONS.th.appsCount).toBe(`${count} โปรแกรม`);
-      expect(TRANSLATIONS.th.filterAll).toBe(`ทั้งหมด (${count})`);
+    it('localizes the All category label without embedding a showcase total', () => {
+      expect(TRANSLATIONS.en.filterAll).toBe('All');
+      expect(TRANSLATIONS.th.filterAll).toBe('ทั้งหมด');
     });
   });
 

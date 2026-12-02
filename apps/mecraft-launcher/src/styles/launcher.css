@@ -9018,6 +9018,10 @@ code, pre, kbd, samp, .font-mono, [class*="version"], [class*="hash"], [class*="
   margin-bottom: 36px;
 }
 
+.shared-product-library-wrap {
+  scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px));
+}
+
 .shared-library-controls {
   display: flex;
   flex-direction: column;

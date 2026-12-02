@@ -110,7 +110,6 @@ export interface PortalTranslations {
   heroBadge3: string;
   heroBadge4: string;
   heroCta1: string;
-  heroCta2: string;
   searchPlaceholder: string;
   filterAll: string;
   filterDocument: string;
@@ -132,7 +131,6 @@ export interface PortalTranslations {
   specsSubtitle: string;
   footerTagline: string;
   footerCopyright: string;
-  appsCount: string;
   signInBtn: string;
   signUpBtn: string;
   authModalTitle: string;
@@ -154,16 +152,15 @@ const PORTAL_I18N: Record<'en' | 'th', PortalTranslations> = {
     brandTitle: 'meCrafts',
     brandSubtitle: 'Official Creative Suite',
     headerCta: 'Download Windows Installer',
-    heroTitle: 'The Private-First 19 Creative Studios Suite for Windows',
+    heroTitle: 'Private-First Creative Studios for Windows',
     heroSubtitle: 'Purpose-Built Creative Studios & Desktop Tools with 100% Client-Side Local Execution, Real File Processing, and Complete In-Device Privacy — All Free, Forever.',
     heroBadge1: '100% In-Device Privacy',
     heroBadge2: 'Zero Telemetry',
     heroBadge3: 'Open-Source',
     heroBadge4: 'Native Windows Performance',
     heroCta1: 'Download Windows 64-bit Installer',
-    heroCta2: 'Explore All 19 Studios ↓',
     searchPlaceholder: 'Search programs, features, file types…',
-    filterAll: 'All (18)',
+    filterAll: 'All',
     filterDocument: 'Document (4)',
     filterPhoto: 'Photo & Color (2)',
     filterUtility: 'Utility & REA (2)',
@@ -181,9 +178,8 @@ const PORTAL_I18N: Record<'en' | 'th', PortalTranslations> = {
     col2Title: 'meCrafts Private-First',
     specsTitle: 'Technical Specifications',
     specsSubtitle: 'Built for Windows. Engineered for speed.',
-    footerTagline: 'The Private-First AI IDE & 19 Creative Studios Suite for Windows',
+    footerTagline: 'Private-First Creative Studios for Windows',
     footerCopyright: '© 2024 MeStrategy. Open-Source under MIT License.',
-    appsCount: '18 Apps',
     signInBtn: 'Sign In',
     signUpBtn: 'Create Account',
     authModalTitle: 'meCraft Studio Account',
@@ -203,16 +199,15 @@ const PORTAL_I18N: Record<'en' | 'th', PortalTranslations> = {
     brandTitle: 'meCrafts',
     brandSubtitle: 'ชุดโปรแกรมสร้างสรรค์ทางการ',
     headerCta: 'ดาวน์โหลด meCraft (.exe)',
-    heroTitle: 'ชุด 19 สตูดิโอสร้างสรรค์ที่ให้ความเป็นส่วนตัว 100% สำหรับ Windows',
+    heroTitle: 'ชุดสตูดิโอสร้างสรรค์ที่เน้นความเป็นส่วนตัวสำหรับ Windows',
     heroSubtitle: 'ชุดสตูดิโอสร้างสรรค์และเครื่องมือเฉพาะทางระดับเวิลด์คลาส ประมวลผลบนเครื่อง 100% ทำงานกับไฟล์จริง และรักษาความเป็นส่วนตัวสูงสุด — ทำงานออฟไลน์สมบูรณ์แบบ ฟรีตลอดชีพ',
     heroBadge1: 'ความเป็นส่วนตัว 100%',
     heroBadge2: 'ไม่มีการเก็บข้อมูล',
     heroBadge3: 'Open-Source',
     heroBadge4: 'ประสิทธิภาพ Windows จริง',
     heroCta1: 'ดาวน์โหลดตัวติดตั้ง Windows 64 บิต',
-    heroCta2: 'สำรวจสตูดิโอทั้ง 19 ตัว ↓',
     searchPlaceholder: 'ค้นหาโปรแกรม ฟีเจอร์ ประเภทไฟล์…',
-    filterAll: 'ทั้งหมด (18)',
+    filterAll: 'ทั้งหมด',
     filterDocument: 'เอกสาร (4)',
     filterPhoto: 'ภาพและสี (2)',
     filterUtility: 'เครื่องมือและ REA (2)',
@@ -232,7 +227,6 @@ const PORTAL_I18N: Record<'en' | 'th', PortalTranslations> = {
     specsSubtitle: 'สร้างสำหรับ Windows วิศวกรรมเพื่อความเร็ว',
     footerTagline: 'ชุดโปรแกรมสร้างสรรค์ที่ให้ความเป็นส่วนตัวก่อน สำหรับ Windows',
     footerCopyright: '© 2024 MeStrategy. Open-Source ภายใต้สัญญาอนุญาต MIT',
-    appsCount: '18 โปรแกรม',
     signInBtn: 'เข้าสู่ระบบ',
     signUpBtn: 'สมัครสมาชิก',
     authModalTitle: 'บัญชี meCraft Studio',
@@ -3085,17 +3079,18 @@ console.log(initializeStudio(pdfStudio));`,
     if (this.selectedProductId && (this.desktopView === 'studios' || this.desktopView === 'installed')) {
       const product = this.catalogProducts.find(p => p.id === this.selectedProductId);
       if (product) {
+        const isMeDocs = product.id === 'medocs' || product.id === 'medoc';
         const installed = this.meDocStatus?.installed === true;
         const action = this.meDocStatus ? meDocPrimaryAction(installed, this.meDocStatus.version, this.meDocPackage) : 'retry';
         return `<div class="ws-view ws-view-detail">${renderProductDetailView(product, {
           lang: this.lang,
           isDesktop: true,
-          localStatus: (product.id === 'medocs' || product.id === 'medoc') ? this.meDocStatus ?? undefined : undefined,
-          meDocAction: (product.id === 'medocs' || product.id === 'medoc') ? action : undefined,
+          localStatus: isMeDocs ? this.meDocStatus ?? undefined : undefined,
+          meDocAction: isMeDocs ? action : undefined,
           meDocBusy: this.meDocBusy,
-          meDocMessage: this.meDocMessage,
+          meDocMessage: isMeDocs ? this.meDocMessage : undefined,
           meDocError: this.meDocError,
-          meDocProgress: this.meDocProgress,
+          meDocProgress: isMeDocs ? this.meDocProgress : undefined,
           showcaseMeta: this.buildShowcaseMeta(product.id),
         })}</div>`;
       }
@@ -3600,7 +3595,7 @@ console.log(initializeStudio(pdfStudio));`,
         <div class="ws-managed-art"><img src="./branding/medoc.webp" alt="" /></div>
         <div class="ws-managed-content">
           <h2 id="ws-medoc-title">meDocs</h2>
-          <p>${th ? 'เขียน Markdown และสร้างเอกสารจากแม่แบบภาษาไทย' : 'Write in Markdown and start from Thai document templates.'}</p>
+          <p>${th ? 'เปิดและแก้ไข DOCX จัดหน้า A4 หรือเริ่มจากแม่แบบภาษาไทย' : 'Open and edit DOCX, lay out A4 pages, or start with Thai templates.'}</p>
           <p class="ws-managed-version"><span class="ws-managed-state">${state}</span>${available && (action === 'install' || action === 'update') ? ` · v${escapeHtml(available.version)} · ${formatBytes(available.sizeBytes)}` : ''}</p>
         </div>
           <div class="ws-managed-actions">
@@ -5833,6 +5828,14 @@ console.log(initializeStudio(pdfStudio));`,
     </header>`;
   }
 
+  private get studioCountLabel(): string {
+    return `${this.studioProducts.length} ${this.lang === 'th' ? 'สตูดิโอ' : 'Studios'}`;
+  }
+
+  private get exploreStudiosLabel(): string {
+    return this.lang === 'th' ? `สำรวจคลังโปรแกรม (${this.studioCountLabel}) ↓` : `Explore ${this.studioCountLabel} ↓`;
+  }
+
   private renderHero(): string {
     const badges = [
       { icon: '🔒', text: this.t.heroBadge1 },
@@ -5848,7 +5851,7 @@ console.log(initializeStudio(pdfStudio));`,
         <div class="hero-glow hero-glow-cyan"></div>
       </div>
       <div class="portal-hero-inner">
-        <div class="hero-pill" aria-label="Suite version">${this.t.appsCount} · Windows</div>
+        <div class="hero-pill">${this.studioCountLabel} · Windows</div>
         <h1 class="hero-title" id="hero-title">${this.t.heroTitle}</h1>
         <p class="hero-subtitle">${this.t.heroSubtitle}</p>
         <div class="hero-badges" role="list" aria-label="Key features">
@@ -5867,15 +5870,15 @@ console.log(initializeStudio(pdfStudio));`,
               <span>${this.lang === 'th' ? '📂 เปิดไฟล์ในเครื่อง…' : '📂 Open Local File…'}</span>
             </button>
             <a href="#ws-shared-catalog-title" class="hero-cta-secondary" style="display: inline-flex; align-items: center; gap: 8px; padding: 14px 26px; border-radius: var(--radius-md); font-weight: 600; text-decoration: none; font-size: 15px; border: 1px solid rgba(255, 255, 255, 0.12);">
-              <span>${this.lang === 'th' ? `สำรวจคลังโปรแกรม (${SHOWCASE_APPS.length} สตูดิโอ) ↓` : `Explore All ${SHOWCASE_APPS.length} Studios ↓`}</span>
+              <span>${this.exploreStudiosLabel}</span>
             </a>
           ` : `
             <a href="./downloads" class="hero-cta-primary" style="display: inline-flex; align-items: center; gap: 8px; padding: 14px 28px; border-radius: var(--radius-md); font-weight: 700; text-decoration: none; font-size: 15px;">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span>${this.lang === 'th' ? 'ดาวน์โหลด meCraft สำหรับ Windows' : 'Download meCraft for Windows'}</span>
             </a>
-            <a href="#apps-grid" class="hero-cta-secondary" style="display: inline-flex; align-items: center; gap: 8px; padding: 14px 26px; border-radius: var(--radius-md); font-weight: 600; text-decoration: none; font-size: 15px;">
-              <span>${this.lang === 'th' ? `สำรวจโปรแกรมทั้งหมด (${SHOWCASE_APPS.length} สตูดิโอ) ↓` : `Explore All ${SHOWCASE_APPS.length} Studios ↓`}</span>
+            <a href="#shared-product-library" class="hero-cta-secondary" style="display: inline-flex; align-items: center; gap: 8px; padding: 14px 26px; border-radius: var(--radius-md); font-weight: 600; text-decoration: none; font-size: 15px;">
+              <span>${this.exploreStudiosLabel}</span>
             </a>
           `}
         </div>
@@ -5988,7 +5991,7 @@ console.log(initializeStudio(pdfStudio));`,
           <div class="ecosystem-overview-header">
             <div class="ecosystem-title-wrap">
               <span class="ecosystem-eyebrow">ECOSYSTEM MATRIX</span>
-              <h3 class="ecosystem-overview-title">${isTh ? `สำรวจทั้ง ${SHOWCASE_APPS.length} โปรแกรมในเครือ meCrafts` : `Explore All ${SHOWCASE_APPS.length} meCrafts Workstations & Utilities`}</h3>
+              <h3 class="ecosystem-overview-title">${isTh ? 'ตัวอย่างสตูดิโอและเครื่องมือ' : 'Studio & Utility Previews'}</h3>
             </div>
             <div class="ecosystem-overview-meta">
               <span class="ecosystem-count-pill">${apps.length} / ${SHOWCASE_APPS.length} ${isTh ? 'โปรแกรม' : 'Apps'}</span>
@@ -7526,7 +7529,7 @@ console.log(initializeStudio(pdfStudio));`,
     root.querySelectorAll<HTMLElement>('[data-open-product-detail]').forEach(btn => {
       const openCard = (e: Event) => {
         const target = e.target as HTMLElement;
-        if (target?.closest?.('[data-medoc-action]') || target?.closest?.('a')) {
+        if (target?.closest?.('[data-medoc-action], [data-open-web-url], a')) {
           return;
         }
         const id = btn.dataset?.openProductDetail ?? btn.getAttribute('data-open-product-detail') ?? null;
@@ -8241,8 +8244,8 @@ console.log(initializeStudio(pdfStudio));`,
     });
 
     // 3. Hero Section
-    const countTag = document.querySelector('.hero-count-tag');
-    if (countTag) countTag.textContent = this.lang === 'th' ? `${SHOWCASE_APPS.length} โปรแกรม · WINDOWS` : `${SHOWCASE_APPS.length} APPS · WINDOWS`;
+    const countTag = document.querySelector('.hero-pill');
+    if (countTag) countTag.textContent = `${this.studioCountLabel} · Windows`;
 
     const heroTitle = document.querySelector('.hero-title');
     if (heroTitle) heroTitle.textContent = this.t.heroTitle;
@@ -8268,13 +8271,7 @@ console.log(initializeStudio(pdfStudio));`,
     }
 
     const heroCta2 = document.querySelector('.hero-cta-secondary span') || document.querySelector('.hero-cta-secondary');
-    if (heroCta2) {
-      if (this.isDesktopMode()) {
-        heroCta2.textContent = this.lang === 'th' ? `สำรวจคลังโปรแกรม (${SHOWCASE_APPS.length} สตูดิโอ) ↓` : `Explore All ${SHOWCASE_APPS.length} Studios ↓`;
-      } else {
-        heroCta2.textContent = this.lang === 'th' ? `สำรวจโปรแกรมทั้งหมด (${SHOWCASE_APPS.length} สตูดิโอ) ↓` : `Explore All ${SHOWCASE_APPS.length} Studios ↓`;
-      }
-    }
+    if (heroCta2) heroCta2.textContent = this.exploreStudiosLabel;
 
     // 4. Search and Filter
     const searchInput = document.getElementById('apps-search') as HTMLInputElement | null;
@@ -8304,7 +8301,7 @@ console.log(initializeStudio(pdfStudio));`,
     if (sectionSub) sectionSub.textContent = this.lang === 'th' ? 'เลือกสตูดิโอด้านล่างเพื่อสำรวจฟีเจอร์เชิงลึก พร้อมพรีวิวหน้าต่างซอฟต์แวร์จริงบน Windows แบบเรียลไทม์' : 'Select a studio below to inspect deep specifications alongside real-time native Windows desktop window previews.';
 
     const ecoTitle = document.querySelector('.ecosystem-overview-title');
-    if (ecoTitle) ecoTitle.textContent = this.lang === 'th' ? `สำรวจทั้ง ${SHOWCASE_APPS.length} โปรแกรมในเครือ meCrafts` : `Explore All ${SHOWCASE_APPS.length} meCrafts Workstations & Utilities`;
+    if (ecoTitle) ecoTitle.textContent = this.lang === 'th' ? 'ตัวอย่างสตูดิโอและเครื่องมือ' : 'Studio & Utility Previews';
 
     const ecoPill = document.querySelector('.ecosystem-count-pill');
     if (ecoPill) ecoPill.textContent = `${this.filteredApps().length} / ${SHOWCASE_APPS.length} ${this.lang === 'th' ? 'โปรแกรม' : 'Apps'}`;
@@ -8378,7 +8375,7 @@ console.log(initializeStudio(pdfStudio));`,
     const specsBoxH4 = document.querySelector('.specs-box-desc h4');
     if (specsBoxH4) specsBoxH4.textContent = this.lang === 'th' ? 'meCraft Installer สำหรับ Windows 11 / 10' : 'meCraft Installer for Windows 11 / 10';
     const specsBoxP = document.querySelector('.specs-box-desc p');
-    if (specsBoxP) specsBoxP.textContent = this.lang === 'th' ? `รวมครบทั้ง ${SHOWCASE_APPS.length} โปรแกรมในตัวติดตั้งเดียว ติดตั้งออฟไลน์ 100% ไร้โฆษณา ไร้การติดตาม` : `All ${SHOWCASE_APPS.length} standalone studios bundled in one lightweight offline installer. Zero ads, zero telemetry.`;
+    if (specsBoxP) specsBoxP.textContent = this.lang === 'th' ? 'ติดตั้ง meCraft Launcher แล้วเลือกแอปที่พร้อมใช้งานจาก Library' : 'Install the meCraft Launcher, then choose available apps from its Library.';
 
     const footerDl = document.getElementById('footer-btn-open-downloads');
     if (footerDl) footerDl.textContent = this.lang === 'th' ? 'ดาวน์โหลด meCraft' : 'Download meCraft';

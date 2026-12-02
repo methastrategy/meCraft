@@ -252,6 +252,9 @@ describe('Shared Product Catalog v2 & Build Validation', () => {
 
     expect(doc.getElementById('web-shared-catalog-grid')?.querySelector('[data-product-id="mecraft"]')).toBeNull();
 
+    expect(doc.querySelector('.hero-pill')?.textContent).toContain('19 Studios');
+    expect(doc.querySelector('.hero-cta-secondary')?.getAttribute('href')).toBe('#shared-product-library');
+
     // Web search filters #web-shared-catalog-grid without duplicating #btn-lang listeners
     const searchInput = doc.getElementById('apps-search') as HTMLInputElement;
     expect(searchInput).not.toBeNull();
@@ -316,6 +319,12 @@ describe('Shared Product Catalog v2 & Build Validation', () => {
     tab('available').click();
     expect(cardIds().sort()).toEqual(['medocs', 'meide']);
     expect(tab('available').textContent).toContain('(2)');
+    expect(cards().find(card => card.getAttribute('data-product-id') === 'meide')?.querySelector('[data-open-web-url]')?.getAttribute('data-open-web-url')).toBe('https://mecrafts.vercel.app/meide/');
+    (desktopPortal as any).meDocMessage = 'Opened meDocs.';
+    (desktopDom.doc.querySelector('[data-open-product-detail="meide"]') as HTMLElement).click();
+    expect(desktopDom.doc.getElementById('detail-product-title')?.textContent).toBe('meIDE AI');
+    expect(desktopDom.doc.querySelector('.shared-detail-page .ws-managed-message')).toBeNull();
+    (desktopDom.doc.querySelector('[data-close-product-detail]') as HTMLButtonElement).click();
     tab('upcoming').click();
     expect(cardIds()).not.toContain('medocs');
     expect(cardIds()).not.toContain('meide');
