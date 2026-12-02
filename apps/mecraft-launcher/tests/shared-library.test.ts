@@ -301,7 +301,7 @@ describe('Shared Product Catalog v2 & Build Validation', () => {
     desktopDom.win.location.search = '?skipSteam=1';
     desktopDom.win.history = { pushState: vi.fn(), replaceState: vi.fn() };
     const desktopPortal = new MeCraftsPortal();
-    const cards = () => Array.from(desktopDom.doc.getElementById('ws-shared-catalog-grid')!.querySelectorAll('.shared-product-card'));
+    const cards = () => Array.from(desktopDom.doc.getElementById('ws-shared-catalog-grid')!.querySelectorAll('.shared-product-card')) as Element[];
     const tab = (id: string) => desktopDom.doc.querySelector(`[data-lib-tab="${id}"]`) as HTMLButtonElement;
     const cardIds = () => cards().map(card => card.getAttribute('data-product-id'));
     expect(desktopDom.doc.querySelector('.ws-titlebar-text')?.textContent).toBe('meCraft (1.14)');
