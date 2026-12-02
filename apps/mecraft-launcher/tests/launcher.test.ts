@@ -842,13 +842,27 @@ describe('meCraft Launcher Core & Catalog Engine', () => {
       doc.body.innerHTML = '<div id="app"></div>';
       const portal = new MeCraftsPortal();
       portal.forceDesktopMode = true;
+      const launcher = structuredClone(registry.products.find(product => product.id === 'mecraft')!);
+      const installer = launcher.channels.find(channel => channel.type === 'windows-exe')!;
+      const catalogFor = (version: string) => {
+        installer.version = version;
+        installer.releaseTag = version;
+        installer.url = `https://github.com/methastrategy/meCraft/releases/download/${version}/meCraft_${version}_x64-setup.exe`;
+        return Response.json({ schemaVersion: 2, products: [launcher] });
+      };
       const fetchCatalog = vi.spyOn(globalThis, 'fetch')
-        .mockResolvedValueOnce(Response.json({ schemaVersion: 2, products: registry.products }))
+        .mockResolvedValueOnce(catalogFor('1.0.13'))
+        .mockResolvedValueOnce(catalogFor('1.14'))
         .mockRejectedValueOnce(new Error('Offline'));
       try {
         expect(await checkLauncherDownload('1.14.0')).toEqual({
           currentVersion: '1.14.0',
           latestVersion: '1.0.13',
+          hasUpdate: false,
+        });
+        expect(await checkLauncherDownload('1.14.0')).toEqual({
+          currentVersion: '1.14.0',
+          latestVersion: '1.14',
           hasUpdate: false,
         });
         await (portal as any).checkLauncherUpdate();
