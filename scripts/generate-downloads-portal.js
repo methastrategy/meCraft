@@ -82,6 +82,7 @@ const html = String.raw`<!doctype html>
           </button>
         </div>
         <div class="meta" id="release-meta">${sizeMb} · SHA-256 ${sha256}</div>
+        ${winChannel.manualOnly === true ? `<div class="meta">ตัวติดตั้งรุ่นนี้ใช้ติดตั้งและอัปเดตด้วยตนเอง และยังไม่มีลายเซ็นดิจิทัลของผู้เผยแพร่ Windows อาจแสดงคำเตือน SmartScreen</div>` : ''}
       </div>
       <div class="product-art" aria-hidden="true"></div>
     </section>
@@ -106,7 +107,7 @@ const html = String.raw`<!doctype html>
           <li>คลิก <strong>Run anyway (เรียกใช้ต่อไป)</strong></li>
         </ol>
         <p style="font-size: 13px; color: #8b949e; margin: 0;">
-          ซอฟต์แวร์ meCraft เป็นโอเพนซอร์ส 100% ปราศจากมัลแวร์และไม่มีการเก็บข้อมูลส่วนตัว.
+          ใช้ไฟล์จากหน้าดาวน์โหลดทางการ และตรวจว่า SHA-256 ของไฟล์ตรงกับค่าที่แสดงก่อนเปิด
         </p>
       </div>
     </div>

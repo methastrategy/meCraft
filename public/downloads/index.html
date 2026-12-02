@@ -53,22 +53,23 @@
       <div class="product-info">
         <h2 id="product-title">meCraft สำหรับ Windows (.exe Setup)</h2>
         <p>รองรับ Windows 10/11 แบบ 64 บิต ติดตั้งครั้งเดียวพร้อมเข้าถึงทุกสตูดิโอแบบ In-Device Privacy 100%</p>
-        <span class="filename" id="release-filename">meCraft_1.0.13_x64-setup.exe</span>
-        <div class="status" id="release-status">พร้อมดาวน์โหลด · 1.0.13</div>
+        <span class="filename" id="release-filename">meCraft_1.14_x64-setup.exe</span>
+        <div class="status" id="release-status">พร้อมดาวน์โหลด · 1.14</div>
         <div>
-          <a id="download-exe" class="download" href="https://github.com/methastrategy/meCraft/releases/download/1.0.13/meCraft_1.0.13_x64-setup.exe">ดาวน์โหลดตัวติดตั้ง Windows 64 บิต</a>
+          <a id="download-exe" class="download" href="https://github.com/methastrategy/meCraft/releases/download/1.14/meCraft_1.14_x64-setup.exe">ดาวน์โหลดตัวติดตั้ง Windows 64 บิต</a>
         </div>
         <div style="margin-top: 12px;">
           <button type="button" id="btn-open-smartscreen" class="secondary" style="background: none; border: none; cursor: pointer; padding: 0; font-size: 14px; text-decoration: underline;">
             ⓘ วิธีเปิดใช้งานหาก Windows SmartScreen แจ้งเตือน
           </button>
         </div>
-        <div class="meta" id="release-meta">91.7 MB · SHA-256 ba19fda74f8c978abd6a04b868aac4a0b1cc79622a109d191fbc668e1fe52a32</div>
+        <div class="meta" id="release-meta">92.8 MB · SHA-256 5e621c1e7b93e06265599325ab586148530c844debfeca45b073023401d30fbb</div>
+        <div class="meta">ตัวติดตั้งรุ่นนี้ใช้ติดตั้งและอัปเดตด้วยตนเอง และยังไม่มีลายเซ็นดิจิทัลของผู้เผยแพร่ Windows อาจแสดงคำเตือน SmartScreen</div>
       </div>
       <div class="product-art" aria-hidden="true"></div>
     </section>
     <section class="steps" aria-label="ขั้นตอนการติดตั้ง">
-      <div class="step"><strong>1. ดาวน์โหลด</strong><p>ใช้ปุ่มดาวน์โหลดเพื่อรับไฟล์ตัวติดตั้ง meCraft_1.0.13_x64-setup.exe รุ่นทางการที่ผ่านการตรวจ SHA-256</p></div>
+      <div class="step"><strong>1. ดาวน์โหลด</strong><p>ใช้ปุ่มดาวน์โหลดเพื่อรับไฟล์ตัวติดตั้ง meCraft_1.14_x64-setup.exe รุ่นทางการที่ผ่านการตรวจ SHA-256</p></div>
       <div class="step"><strong>2. ติดตั้ง</strong><p>เปิดไฟล์เพื่อเริ่มการติดตั้งลงเครื่อง (เลือกติดตั้งสำหรับผู้ใช้ปัจจุบันได้โดยไม่ต้องใช้สิทธิ์แอดมิน)</p></div>
       <div class="step"><strong>3. เปิดใช้งาน</strong><p>เปิด meCraft จาก Start Menu หรือ Desktop Shortcut เพื่อเริ่มสร้างสรรค์งานแบบออฟไลน์ 100%</p></div>
     </section>
@@ -88,7 +89,7 @@
           <li>คลิก <strong>Run anyway (เรียกใช้ต่อไป)</strong></li>
         </ol>
         <p style="font-size: 13px; color: #8b949e; margin: 0;">
-          ซอฟต์แวร์ meCraft เป็นโอเพนซอร์ส 100% ปราศจากมัลแวร์และไม่มีการเก็บข้อมูลส่วนตัว.
+          ใช้ไฟล์จากหน้าดาวน์โหลดทางการ และตรวจว่า SHA-256 ของไฟล์ตรงกับค่าที่แสดงก่อนเปิด
         </p>
       </div>
     </div>
@@ -126,8 +127,8 @@
             button.textContent = 'ดาวน์โหลดตัวติดตั้ง Windows 64 บิต';
             const fName = url.pathname.split('/').pop() || 'meCraft-setup.exe';
             if (filenameEl) filenameEl.textContent = fName;
-            status.textContent = 'พร้อมดาวน์โหลด · ' + (win.version || '1.0.13');
-            const sMb = typeof win.sizeBytes === 'number' ? (win.sizeBytes / 1048576).toFixed(1) + ' MB' : '91.7 MB';
+            status.textContent = 'พร้อมดาวน์โหลด · ' + (win.version || '1.14');
+            const sMb = typeof win.sizeBytes === 'number' ? (win.sizeBytes / 1048576).toFixed(1) + ' MB' : '92.8 MB';
             const dG = win.sha256 ? ' · SHA-256 ' + win.sha256 : '';
             meta.textContent = sMb + dG;
           }
@@ -135,7 +136,7 @@
       })
       .catch(() => {
         // Static pre-rendered fallback remains fully active and clickable
-        status.textContent = 'พร้อมดาวน์โหลด · 1.0.13';
+        status.textContent = 'พร้อมดาวน์โหลด · 1.14';
       })
       .finally(() => clearTimeout(timer));
   </script>
