@@ -173,12 +173,15 @@ Here is a test paragraph.
       expect(html).toContain('smartscreen-modal-overlay');
       expect(html).toContain('btn-open-smartscreen');
 
-      // 2. NSIS installer download target (primary Windows installer matching launcher package.json)
-      const launcherPkg = JSON.parse(
-        fs.readFileSync(path.join(rootDir, 'apps', 'mecraft-launcher', 'package.json'), 'utf8'),
+      // 2. The static fallback must match the published Windows channel.
+      const catalog = JSON.parse(
+        fs.readFileSync(path.join(rootDir, 'catalog', 'registry.json'), 'utf8'),
       );
-      expect(html).toContain(`meCraft_${launcherPkg.version}_x64-setup.exe`);
-      expect(html).toContain('download-exe');
+      const windows = catalog.products
+        .find((product: { id: string }) => product.id === 'mecraft').channels
+        .find((channel: { platform: string }) => channel.platform === 'windows');
+      expect(html).toContain(`id="download-exe" class="download" href="${windows.url}"`);
+      expect(html).toContain(`พร้อมดาวน์โหลด · ${windows.version}`);
     });
   });
 });

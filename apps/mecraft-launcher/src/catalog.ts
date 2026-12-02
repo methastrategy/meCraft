@@ -175,9 +175,10 @@ export function readCachedCatalogV2(): CatalogV2 | null {
   }
 }
 
-export async function fetchCatalogV2(feedUrl: string): Promise<CatalogFetchResult> {
+export async function fetchCatalogV2(feedUrl: string, cache?: RequestCache): Promise<CatalogFetchResult> {
   try {
     const response = await fetch(feedUrl, {
+      cache,
       signal: AbortSignal.timeout(6000),
     });
     if (!response.ok) {

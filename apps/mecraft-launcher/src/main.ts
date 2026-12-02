@@ -16,14 +16,12 @@ import {
   exportAuthSyncCode,
   importAuthSyncCode,
   checkUrlAuthHandoff,
-  checkSoftwareUpdate,
   calculateEntitlements,
   isEntitlementsOfflineValid,
   hasStudioAccess,
   hasFeatureAccess,
   getStorageQuotaFormatted,
   OFFICIAL_STUDIOS,
-  type SoftwareUpdateInfo,
   type AppCatalogItem,
   type AppStatusResult,
   type RecentProject,
@@ -37,7 +35,14 @@ import { detectStudioRoute, mountStudio } from './studio-runner';
 import { fetchMeDocPackage, meDocPrimaryAction, type MeDocPackage } from './medoc-package';
 import { version as packageVersion } from '../package.json';
 let launcherVersion = packageVersion;
-import { clearLauncherUpdateResult, takeLauncherUpdateResult } from './launcher-updater';
+import {
+  checkLauncherDownload,
+  clearLauncherUpdateResult,
+  formatLauncherVersion,
+  LAUNCHER_DOWNLOAD_PAGE,
+  takeLauncherUpdateResult,
+  type LauncherDownloadCheck,
+} from './launcher-updater';
 import catalogSeed from '../../../catalog/registry.json';
 import {
   DEFAULT_DESKTOP_CATALOG_V2_URL,
@@ -246,6 +251,8 @@ const PORTAL_I18N: Record<'en' | 'th', PortalTranslations> = {
 };
 
 const SUITE_DOWNLOAD_URL = '/downloads/';
+const publishedSuite = catalogSeed.products.find(product => product.id === 'mecraft')!;
+const publishedWindowsInstaller = publishedSuite.channels.find(channel => channel.platform === 'windows')!;
 
 export interface ReleaseBinaryItem {
   id: string;
@@ -271,15 +278,15 @@ export const RELEASE_BINARIES: ReleaseBinaryItem[] = [
     id: 'mecraft-suite',
     name: 'meCraft Installer',
     category: { en: 'All-in-One Creative & Document Suite', th: 'ชุดโปรแกรมสร้างสรรค์และจัดการเอกสารครบวงจร' },
-    version: '1.0.13',
+    version: formatLauncherVersion(publishedWindowsInstaller.version),
     releaseDate: { en: 'Check the download page', th: 'ตรวจสอบบนหน้าดาวน์โหลด' },
-    fileName: 'meCraft_1.0.13_x64-setup.exe',
-    fileSize: '91.7 MB',
+    fileName: new URL(publishedWindowsInstaller.url).pathname.split('/').pop()!,
+    fileSize: ((publishedWindowsInstaller.sizeBytes ?? 0) / 1024 ** 2).toFixed(1) + ' MB',
     downloadUrl: SUITE_DOWNLOAD_URL,
     isSuite: true,
     status: 'active',
     architecture: 'Windows 11 / 10 (64-bit x64)',
-    sha256: 'ba19fda74f8c978abd6a04b868aac4a0b1cc79622a109d191fbc668e1fe52a32',
+    sha256: publishedWindowsInstaller.sha256 ?? '',
     accentColor: '#d4af37',
     glowColor: 'rgba(212, 175, 55, 0.4)',
     highlights: {
@@ -1871,7 +1878,6 @@ class MeCraftsPortal {
   public steamUpdateSpeed: string = '1.8 MB/s';
   public steamUpdateStep: number = 1;
   public steamUpdateLogs: string[] = [];
-  public steamUpdateCompleted: boolean = false;
 
   // ── Web Portal Enterprise Auth & OTP Security State ──
   public otpEmail: string = '';
@@ -1895,12 +1901,10 @@ class MeCraftsPortal {
   private downloadsFilter: 'all' | 'production' | 'indev' = 'all';
   private scrollSpyObserver: IntersectionObserver | null = null;
   private recentProjects: RecentProject[] = [];
-  private updateInfo: SoftwareUpdateInfo | null = null;
+  private updateInfo: LauncherDownloadCheck | null = null;
   private isUpdateModalOpen = false;
   private isCheckingUpdate = false;
-  private updateCheckFailed = false;
-  private launcherUpdateState: 'idle' | 'checking' | 'available' | 'downloading' | 'installing' | 'current' | 'error' | 'restored' | 'recovery_required' | 'busy' = 'idle';
-  private launcherUpdatePercent: number | null = null;
+  private launcherUpdateState: 'idle' | 'checking' | 'available' | 'current' | 'error' | 'restored' | 'recovery_required' | 'busy' = 'idle';
   private launcherRecoveryPath = '';
   private meDocStatus: AppStatusResult | null = null;
   private desktopOAuthState: string | null = null;
@@ -2201,10 +2205,7 @@ console.log(initializeStudio(pdfStudio));`,
       this.initDesktopStartup();
     } else {
       this.desktopStage = 'main';
-      // In web showcase mode, do NOT auto-trigger software update check/modal (desktop only)
-      if (isDesktop) {
-        this.checkForUpdates();
-      } else if (typeof window !== 'undefined' && window.location) {
+      if (!isDesktop && typeof window !== 'undefined' && window.location) {
         const params = new URLSearchParams(window.location.search);
         if (params.get('source') === 'desktop' || params.get('auth') === 'true' || window.location.pathname.includes('auth')) {
           if (params.get('source') === 'desktop') {
@@ -2311,20 +2312,16 @@ console.log(initializeStudio(pdfStudio));`,
         return;
       }
     }
-    await Promise.all([this.loadMeDocLibrary(), this.checkForUpdates()]);
+    await this.loadMeDocLibrary();
   }
 
   private launcherUpdateMessage(): string {
     const th = this.lang === 'th';
     switch (this.launcherUpdateState) {
       case 'checking': return th ? 'กำลังตรวจสอบอัปเดต meCraft…' : 'Checking for meCraft updates…';
-      case 'available': return th ? `มี meCraft v${this.updateInfo?.latestVersion} ให้ดาวน์โหลด` : `meCraft v${this.updateInfo?.latestVersion} is available to download`;
-      case 'downloading': return th
-        ? `กำลังดาวน์โหลดอัปเดต${this.launcherUpdatePercent === null ? '…' : ` ${this.launcherUpdatePercent}%`}`
-        : `Downloading update${this.launcherUpdatePercent === null ? '…' : ` ${this.launcherUpdatePercent}%`}`;
-      case 'installing': return th ? 'กำลังติดตั้งอัปเดต…' : 'Installing update…';
+      case 'available': return th ? `มี meCraft v${formatLauncherVersion(this.updateInfo?.latestVersion)} ให้ดาวน์โหลด` : `meCraft v${formatLauncherVersion(this.updateInfo?.latestVersion)} is available to download`;
       case 'current': return th ? 'meCraft เป็นเวอร์ชันล่าสุดแล้ว' : 'meCraft is up to date';
-      case 'error': return th ? 'ตรวจสอบหรือติดตั้งอัปเดตไม่ได้ ลองอีกครั้งในการตั้งค่า' : 'Could not check or install the update. Try again in Settings.';
+      case 'error': return th ? 'ตรวจสอบอัปเดตไม่ได้ ลองตรวจการเชื่อมต่อแล้วกดอีกครั้ง' : 'Could not check for updates. Check your connection and try again.';
       case 'restored': return th ? 'อัปเดตไม่สำเร็จ ระบบเปิดรุ่นก่อนหน้าแล้ว ลองอีกครั้งในการตั้งค่า' : 'Update failed. The previous version was restored. Retry in Settings.';
       case 'recovery_required': return th
         ? `อัปเดตถูกขัดจังหวะ กรุณารีสตาร์ต Windows แล้วเปิดทางลัด meCraft Recovery บน Desktop หากยังไม่สำเร็จ สำเนาสำรองอยู่ที่ ${this.launcherRecoveryPath}`
@@ -2341,202 +2338,30 @@ console.log(initializeStudio(pdfStudio));`,
     const settings = document.getElementById('ws-launcher-update-settings');
     if (settings) settings.textContent = this.launcherUpdateMessage();
     const button = document.getElementById('ws-btn-check-update-vault') as HTMLButtonElement | null;
-    if (button) button.disabled = ['checking', 'downloading', 'installing', 'recovery_required'].includes(state);
+    if (button) button.disabled = ['checking', 'recovery_required'].includes(state);
   }
 
   private async checkLauncherUpdate(): Promise<void> {
-    await this.checkForUpdates(true);
-  }
-
-  private async checkForUpdates(force = false) {
-    // Only check software updates in desktop mode or if forced explicitly by user in desktop vault
-    if (!this.isDesktopMode() && !force) return;
-    if (this.isCheckingUpdate) return;
+    if (!this.isDesktopMode() || this.isCheckingUpdate || this.launcherUpdateState === 'recovery_required') return;
     this.isCheckingUpdate = true;
-    this.updateCheckFailed = false;
-    if (force) {
-      this.render();
-      this.attachListeners();
-    }
+    this.updateLauncherStatus('checking');
     try {
-      const info = await checkSoftwareUpdate({
-        currentVersion: launcherVersion,
-        appId: 'mecraft-suite',
-        force,
-      });
-      this.updateInfo = info;
-      this.updateLauncherStatus(info.hasUpdate ? 'available' : 'current');
-      if (info.hasUpdate) {
-        const dismissed = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mecraft_dismissed_update') : null;
-        if (dismissed !== info.latestVersion) {
-          this.isUpdateModalOpen = true;
-        }
-      }
-    } catch (e) {
-      this.updateCheckFailed = true;
+      this.updateInfo = await checkLauncherDownload(launcherVersion);
+      this.isUpdateModalOpen = this.updateInfo.hasUpdate;
+      this.updateLauncherStatus(this.updateInfo.hasUpdate ? 'available' : 'current');
+    } catch (error) {
+      this.updateInfo = null;
+      this.isUpdateModalOpen = false;
       this.updateLauncherStatus('error');
-      console.warn('[meCraft:updater] Update check error:', e);
+      console.warn('[meCraft:updater] Update check error:', error);
     } finally {
       this.isCheckingUpdate = false;
-      if (force || this.updateInfo?.hasUpdate) {
-        this.render();
-        this.attachListeners();
-        if (!this.isUpdateModalOpen && this.desktopView === 'vault') {
-          document.getElementById('ws-btn-check-update-vault')?.focus();
-        }
-      }
-    }
-  }
-
-  public async runSteamStartupUpdate(options: { speedMs?: number; force?: boolean } = {}): Promise<void> {
-    const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
-    const stepDuration = options.speedMs ?? 300;
-
-    this.isSteamUpdating = true;
-    this.steamUpdateProgress = 8;
-    this.steamUpdateStep = 1;
-    this.steamUpdateStatus = this.lang === 'th' ? 'กำลังเชื่อมต่อไปยังศูนย์อัปเดต meCraft...' : 'Connecting to meCraft Package Registry...';
-    this.steamUpdateSubstatus = 'https://registry.mecrafts.dev (CDN Mirror 1)';
-    this.steamUpdateSpeed = '1.8 MB/s';
-    this.steamUpdateLogs = [
-      `[${new Date().toLocaleTimeString()}] Initializing meCraft Steam-Class Auto-Updater v1.0.3`,
-      `[${new Date().toLocaleTimeString()}] Target runtime: Native Windows x64 In-Device RAM`,
-    ];
-    this.render();
-    this.attachListeners();
-
-    try {
-      await delay(stepDuration);
-      this.steamUpdateProgress = 32;
-      this.steamUpdateStep = 2;
-      this.steamUpdateStatus = this.lang === 'th' ? 'กำลังตรวจสอบความสมบูรณ์ของ 19 สตูดิโอ...' : 'Verifying local packages and 19 Studios...';
-      this.steamUpdateSubstatus = 'SHA-256 package signature verification in progress...';
-      this.steamUpdateSpeed = '3.4 MB/s';
-      this.steamUpdateLogs.push(`[${new Date().toLocaleTimeString()}] Handshake established. Validating package manifests...`);
       this.render();
       this.attachListeners();
-
-      let info: SoftwareUpdateInfo | null = null;
-      try {
-        const checkPromise = checkSoftwareUpdate({
-          currentVersion: launcherVersion,
-          appId: 'mecraft-suite',
-          force: options.force ?? true,
-        });
-        const timeoutPromise = new Promise<null>((res) => setTimeout(() => res(null), 1500));
-        info = await Promise.race([checkPromise, timeoutPromise]);
-      } catch (e) {
-        console.warn('[meCraft:steam] Offline fallback triggered:', e);
-      }
-
-      await delay(stepDuration);
-      this.steamUpdateProgress = 72;
-      this.steamUpdateStep = 3;
-      this.steamUpdateStatus = this.lang === 'th' ? 'กำลังเทียบเวอร์ชันโมดูลและสิทธิการใช้งาน...' : 'Validating module signatures & offline licenses...';
-      this.steamUpdateSubstatus = '19 / 19 Studios verified clean. Zero telemetry.';
-      this.steamUpdateSpeed = '2.9 MB/s';
-      this.steamUpdateLogs.push(`[${new Date().toLocaleTimeString()}] Local manifests verified: meIDE, mePDF, mePhoto, meDoc, meVector, me3D... OK`);
-      this.render();
-      this.attachListeners();
-
-      await delay(stepDuration);
-      this.steamUpdateProgress = 100;
-      this.steamUpdateStep = 4;
-      this.steamUpdateCompleted = true;
-
-      if (info && info.hasUpdate) {
-        this.updateInfo = info;
-        const isTh = this.lang === 'th';
-        const downloadUrl = info.suiteAsset?.downloadUrl || SUITE_DOWNLOAD_URL;
-
-        this.steamUpdateStep = 4;
-        this.steamUpdateProgress = 12;
-        this.steamUpdateStatus = isTh
-          ? `พบเวอร์ชันใหม่ v${info.latestVersion}! กำลังดาวน์โหลดอัปเดตอัตโนมัติ...`
-          : `New version v${info.latestVersion} detected! Auto-downloading silent patch...`;
-        this.steamUpdateSubstatus = isTh
-          ? 'กำลังสตรีมแพ็กเกจติดตั้งความเร็วสูงผ่าน CDN...'
-          : 'High-speed package streaming via CDN mirror...';
-        this.steamUpdateLogs.push(
-          `[${new Date().toLocaleTimeString()}] Steam Auto-Updater: Found v${info.latestVersion}. Initiating silent patch...`
-        );
-        this.render();
-        this.attachListeners();
-
-        try {
-          const updateResult = await this.bridge.applyLauncherUpdate(downloadUrl, (progress) => {
-            this.steamUpdateProgress = Math.max(12, Math.min(100, progress.percent));
-            this.steamUpdateSpeed = formatSpeed(progress.speedBps);
-            this.steamUpdateSubstatus = `${formatBytes(progress.downloadedBytes)} / ${formatBytes(progress.totalBytes)} (${progress.percent}%)`;
-            this.render();
-            this.attachListeners();
-          });
-
-          if (updateResult.success) {
-            this.steamUpdateProgress = 100;
-            this.steamUpdateCompleted = true;
-            this.steamUpdateStatus = isTh
-              ? 'ดาวน์โหลดสำเร็จ! กำลังติดตั้งและเริ่มระบบใหม่...'
-              : 'Update downloaded! Applying patch and restarting...';
-            this.steamUpdateSubstatus = isTh
-              ? 'โปรแกรมจะเปิดตัวเองใหม่โดยอัตโนมัติใน 2-3 วินาที...'
-              : 'meCraft will restart automatically in 2-3 seconds...';
-            this.steamUpdateLogs.push(
-              `[${new Date().toLocaleTimeString()}] Silent patch applied. Spawning detached process & restarting meCraft...`
-            );
-            this.render();
-            this.attachListeners();
-
-            // If desktop Tauri native, backend terminates process and relaunches new executable.
-            if (this.bridge.isTauri()) {
-              await delay(options.speedMs ? options.speedMs : 1000);
-              return;
-            }
-
-            await delay(options.speedMs ? options.speedMs : 450);
-            if (this.desktopStage === 'updater') {
-              await this.proceedToSteamAccountGate();
-            } else {
-              this.isSteamUpdating = false;
-              this.render();
-              this.attachListeners();
-            }
-            return;
-          } else {
-            this.steamUpdateLogs.push(
-              `[${new Date().toLocaleTimeString()}] Silent update failed: ${updateResult.error || 'Network error'}, proceeding to app...`
-            );
-          }
-        } catch (err: any) {
-          this.steamUpdateLogs.push(
-            `[${new Date().toLocaleTimeString()}] Silent update exception: ${err?.message || err}, proceeding to app...`
-          );
-        }
-      } else {
-        this.steamUpdateStatus = this.lang === 'th' ? 'ชุดโปรแกรม meCraft เป็นเวอร์ชันล่าสุดแล้ว! กำลังเข้าสู่โปรแกรม...' : 'meCraft Creative Suite is up to date! Launching...';
-        this.steamUpdateSubstatus = '100% In-Device Memory Execution Ready.';
-      }
-      this.steamUpdateSpeed = '0 KB/s';
-      this.steamUpdateLogs.push(`[${new Date().toLocaleTimeString()}] Verification 100% complete. Launching meCraft Suite...`);
-      this.render();
-      this.attachListeners();
-
-      await delay(options.speedMs ? options.speedMs : 450);
-      if (this.desktopStage === 'updater') {
-        await this.proceedToSteamAccountGate();
-      } else {
-        this.isSteamUpdating = false;
-        this.render();
-        this.attachListeners();
-      }
-    } catch (err: any) {
-      console.warn('[meCraft:steam] Steam updater error, proceeding to app:', err);
-      if (this.desktopStage === 'updater') {
-        await this.proceedToSteamAccountGate();
-      } else {
-        this.isSteamUpdating = false;
-        this.render();
-        this.attachListeners();
+      if (this.isUpdateModalOpen) {
+        document.getElementById('btn-update-now')?.focus();
+      } else if (this.desktopView === 'vault') {
+        document.getElementById('ws-btn-check-update-vault')?.focus();
       }
     }
   }
@@ -3177,7 +3002,7 @@ console.log(initializeStudio(pdfStudio));`,
     <header class="ws-titlebar" data-tauri-drag-region>
       <div class="ws-titlebar-left" data-tauri-drag-region>
         <img src="./branding/mecraft-suite.png" class="ws-titlebar-icon" alt="" onerror="this.style.display='none'" />
-        <span class="ws-titlebar-text" data-tauri-drag-region>meCraft (${launcherVersion})</span>
+        <span class="ws-titlebar-text" data-tauri-drag-region>meCraft (${formatLauncherVersion(launcherVersion)})</span>
         <span class="ws-titlebar-badge" data-tauri-drag-region style="font-size: 10px; font-weight: 700; color: #d4af37; background: rgba(212, 175, 55, 0.15); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 4px; padding: 1px 6px; margin-left: 8px;">OFFICIAL SUITE</span>
       </div>
       <div class="ws-titlebar-controls">
@@ -3246,7 +3071,7 @@ console.log(initializeStudio(pdfStudio));`,
         ${this.updateInfo?.hasUpdate ? `
           <button type="button" class="ws-update-banner" id="ws-btn-update" aria-label="Update Available">
             <span class="ws-pulse-dot"></span>
-            <span>🚀 ${isTh ? `อัปเดต v${escapeHtml(this.updateInfo.latestVersion)}` : `Update v${escapeHtml(this.updateInfo.latestVersion)}`}</span>
+            <span>🚀 ${isTh ? `อัปเดต v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))}` : `Update v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))}`}</span>
           </button>
         ` : ''}
 
@@ -4016,10 +3841,10 @@ console.log(initializeStudio(pdfStudio));`,
       <div class="ws-vault-grid">
         <div class="ws-vault-card">
           <h2>${isTh ? 'อัปเดตโปรแกรม' : 'Software updates'}</h2>
-          <p>${isTh ? 'เวอร์ชันปัจจุบัน' : 'Current version'} · v${launcherVersion}</p>
+          <p>${isTh ? 'เวอร์ชันปัจจุบัน' : 'Current version'} · v${formatLauncherVersion(launcherVersion)}</p>
           <div class="ws-vault-status-row">
             <span role="status" id="ws-launcher-update-settings">${escapeHtml(this.launcherUpdateMessage())}</span>
-            <button type="button" class="ws-btn-primary" id="ws-btn-check-update-vault" ${['checking', 'downloading', 'installing', 'recovery_required'].includes(this.launcherUpdateState) ? 'disabled' : ''}>
+            <button type="button" class="ws-btn-primary" id="ws-btn-check-update-vault" ${['checking', 'recovery_required'].includes(this.launcherUpdateState) ? 'disabled' : ''}>
               <span>${isTh ? 'ตรวจสอบการอัปเดต' : 'Check for updates'}</span>
             </button>
           </div>
@@ -4052,8 +3877,7 @@ console.log(initializeStudio(pdfStudio));`,
     // Desktop software update modal must never appear in web portal mode
     if (!this.isDesktopMode()) return '';
     if (!this.isUpdateModalOpen || !this.updateInfo || !this.updateInfo.hasUpdate) return '';
-    const { currentVersion, latestVersion, releaseDate, changelog, suiteAsset } = this.updateInfo;
-    const downloadUrl = suiteAsset?.downloadUrl || SUITE_DOWNLOAD_URL;
+    const { currentVersion, latestVersion } = this.updateInfo;
 
     return `
     <div class="auth-modal-overlay active" id="update-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-update-title">
@@ -4072,36 +3896,22 @@ console.log(initializeStudio(pdfStudio));`,
         <div class="update-version-card" style="display: flex; align-items: center; justify-content: space-around; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 14px 18px; margin: 18px 0;">
           <div class="version-badge-col" style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
             <span class="version-label" style="font-size: 11px; color: #94a3b8;">${this.lang === 'th' ? 'เวอร์ชันที่ใช้อยู่' : 'Installed Version'}</span>
-            <span class="version-val current" style="font-size: 16px; font-weight: 700; color: #cbd5e1; font-family: 'JetBrains Mono', monospace;">v${escapeHtml(currentVersion)}</span>
+            <span class="version-val current" style="font-size: 16px; font-weight: 700; color: #cbd5e1; font-family: 'JetBrains Mono', monospace;">v${escapeHtml(formatLauncherVersion(currentVersion))}</span>
           </div>
           <div class="version-arrow" style="font-size: 18px; color: #60a5fa;" aria-hidden="true">➔</div>
           <div class="version-badge-col" style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
             <span class="version-label" style="font-size: 11px; color: #60a5fa;">${this.lang === 'th' ? 'เวอร์ชันใหม่ล่าสุด' : 'Latest Release'}</span>
-            <span class="version-val latest" style="font-size: 16px; font-weight: 700; color: #38bdf8; font-family: 'JetBrains Mono', monospace;">v${escapeHtml(latestVersion)}</span>
+            <span class="version-val latest" style="font-size: 16px; font-weight: 700; color: #38bdf8; font-family: 'JetBrains Mono', monospace;">v${escapeHtml(formatLauncherVersion(latestVersion))}</span>
             <span class="version-tag-new" style="font-size: 9px; font-weight: 800; background: #0284c7; color: #fff; padding: 1px 6px; border-radius: 4px;">NEW RELEASE</span>
           </div>
-        </div>
-
-        <!-- Changelog Section -->
-        <div class="update-changelog-section" style="background: rgba(11, 17, 33, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; max-height: 140px; overflow-y: auto;">
-          <div class="changelog-header" style="font-size: 12px; font-weight: 600; color: #e2e8f0; margin-bottom: 8px;">
-            <span>📋 ${this.lang === 'th' ? `รายการปรับปรุงในเวอร์ชัน v${escapeHtml(latestVersion)} (${escapeHtml(releaseDate)})` : `What's New in v${escapeHtml(latestVersion)} (${escapeHtml(releaseDate)})`}</span>
-          </div>
-          <ul class="changelog-list" style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px;">
-            ${changelog.map(item => `
-              <li style="font-size: 11.5px; color: #94a3b8; display: flex; align-items: flex-start; gap: 6px; line-height: 1.4;">
-                <span class="bullet" style="color: #38bdf8;">✦</span> <span>${escapeHtml(item)}</span>
-              </li>
-            `).join('')}
-          </ul>
         </div>
 
         <div class="update-actions-row" style="display: flex; gap: 10px;">
           <button type="button" class="btn-auth-submit" id="btn-update-later" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.15); color: #94a3b8; flex: 1;">
             ${this.lang === 'th' ? 'ไว้ภายหลัง (Later)' : 'Later'}
           </button>
-          <a href="${downloadUrl}" class="btn-auth-submit" id="btn-update-now" style="background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px; flex: 2; font-weight: 600;">
-            <span>↓ ${this.lang === 'th' ? 'ดาวน์โหลดตัวติดตั้ง (.exe) เพื่อติดตั้งเอง' : 'Download Windows Installer (.exe)'}</span>
+          <a href="${LAUNCHER_DOWNLOAD_PAGE}" class="btn-auth-submit" id="btn-update-now" style="background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px; flex: 2; font-weight: 600;">
+            <span>↓ ${this.lang === 'th' ? 'เปิดหน้าดาวน์โหลดเพื่อติดตั้งเอง' : 'Open Downloads to Install Manually'}</span>
           </a>
         </div>
       </div>
@@ -5992,9 +5802,9 @@ console.log(initializeStudio(pdfStudio));`,
 
         <div class="portal-header-actions">
           ${(this.isDesktopMode() && this.updateInfo?.hasUpdate) ? `
-            <button type="button" class="portal-update-pill" id="header-btn-update" aria-label="Software update available" title="${this.lang === 'th' ? `ตรวจพบเวอร์ชันใหม่ v${escapeHtml(this.updateInfo.latestVersion)} คลิกเพื่ออัปเดต` : `New version v${escapeHtml(this.updateInfo.latestVersion)} available. Click to update.`}">
+            <button type="button" class="portal-update-pill" id="header-btn-update" aria-label="Software update available" title="${this.lang === 'th' ? `ตรวจพบเวอร์ชันใหม่ v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))} คลิกเพื่ออัปเดต` : `New version v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))} available. Click to update.`}">
               <span class="update-pulse-dot"></span>
-              <span>🚀 ${this.lang === 'th' ? `อัปเดต v${escapeHtml(this.updateInfo.latestVersion)}` : `Update v${escapeHtml(this.updateInfo.latestVersion)}`}</span>
+              <span>🚀 ${this.lang === 'th' ? `อัปเดต v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))}` : `Update v${escapeHtml(formatLauncherVersion(this.updateInfo.latestVersion))}`}</span>
             </button>
           ` : ''}
 
@@ -7461,22 +7271,21 @@ console.log(initializeStudio(pdfStudio));`,
     });
 
     const closeUpdate = () => {
-      if (this.updateInfo) {
-        if (typeof sessionStorage !== 'undefined') {
-          sessionStorage.setItem('mecraft_dismissed_update', this.updateInfo.latestVersion);
-        }
-      }
       this.isUpdateModalOpen = false;
       this.render();
       this.attachListeners();
+      document.getElementById(this.desktopView === 'vault' ? 'ws-btn-check-update-vault' : 'ws-btn-update')?.focus();
     };
 
+    document.getElementById('update-modal-overlay')?.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeUpdate();
+    });
     document.getElementById('btn-close-update-modal')?.addEventListener('click', closeUpdate);
     document.getElementById('btn-update-later')?.addEventListener('click', closeUpdate);
     document.getElementById('modal-update-backdrop')?.addEventListener('click', closeUpdate);
     document.getElementById('btn-update-now')?.addEventListener('click', event => {
       event.preventDefault();
-      void this.bridge.openExternal('https://mecrafts.vercel.app/downloads/');
+      void this.bridge.openExternal(LAUNCHER_DOWNLOAD_PAGE);
     });
 
     // Desktop Workstation Sidebar & Views Bindings

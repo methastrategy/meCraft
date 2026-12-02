@@ -40,10 +40,18 @@ const updatesDir = path.join(rootDir, 'public', 'updates', 'launcher');
 fs.mkdirSync(updatesDir, { recursive: true });
 
 const manifestPath = path.join(updatesDir, 'stable.json');
+const sigPath = `${manifestPath}.sig`;
+if (winChannel.version !== version && `${winChannel.version}.0` !== version) {
+  if (!fs.existsSync(manifestPath) || !fs.existsSync(sigPath)) {
+    throw new Error('Cannot generate a stable update before publishing the matching Windows installer.');
+  }
+  console.log('[generate-updater-feed] Preserving the published feed while preparing a new Launcher version.');
+  process.exit(0);
+}
 const manifest = {
   version,
   channel: 'stable',
-  notes: `meCraft ${version} - Official release with unified Windows installer and Google PKCE authentication.`,
+  notes: `meCraft ${version.replace(/^(\d+\.\d+)\.0$/, '$1')} - Official release with unified Windows installer and Google PKCE authentication.`,
   pub_date: new Date().toISOString(),
   platforms: {
     'windows-x86_64': {
@@ -71,8 +79,6 @@ if (!password && defaultPwPath && fs.existsSync(defaultPwPath)) {
     // Non-fatal if unreadable
   }
 }
-
-const sigPath = `${manifestPath}.sig`;
 
 if (keyPath && fs.existsSync(keyPath)) {
   // Write fresh manifest and sign it with private key
