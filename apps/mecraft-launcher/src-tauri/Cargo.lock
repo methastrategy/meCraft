@@ -2141,7 +2141,7 @@ dependencies = [
 
 [[package]]
 name = "mecraft-launcher"
-version = "1.14.1"
+version = "1.14.2"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",

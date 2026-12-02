@@ -169,6 +169,9 @@ export function renderCatalogProductCard(
   const installed = opts.localStatus?.installed === true;
   const isCoreApp = product.id === 'medocs' || product.id === 'medoc' || product.id === 'meide' || product.id === 'mecraft';
   const isReady = product.status === 'active';
+  const meIdeWeb = product.id === 'meide' && isReady
+    ? product.channels.find(channel => channel.type === 'web-app' && channel.stability === 'stable')
+    : undefined;
   const shouldBlur = !isReady;
   const imgSrc = product.image || '/branding/mecraft-suite-wide.webp';
 
@@ -227,6 +230,10 @@ export function renderCatalogProductCard(
             ` : (product.id === 'medocs' || product.id === 'medoc') && winChannel ? `
               <button type="button" class="shared-btn-primary" data-medoc-action="install">
                 ${th ? 'ติดตั้ง' : 'Install'}
+              </button>
+            ` : meIdeWeb ? `
+              <button type="button" class="shared-btn-primary" data-open-web-url="${esc(meIdeWeb.url)}">
+                ${th ? 'เปิด meIDE บนเว็บ' : 'Open meIDE on Web'}
               </button>
             ` : ''}
           `}
