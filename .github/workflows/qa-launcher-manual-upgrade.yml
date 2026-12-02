@@ -18,6 +18,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/mecraft-launcher/src-tauri
+          cache-on-failure: true
       - run: npm ci
       - name: Build unsigned 1.14 installer for the disposable runner
         run: npm run desktop:build --workspace=@mecraft/launcher -- --ci --bundles nsis

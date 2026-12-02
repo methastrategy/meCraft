@@ -25,7 +25,7 @@ async function launch(qa,profile='current',offline=false,exe=path.join(qa,'relea
  const env={...process.env,LOCALAPPDATA:appdata,WEBVIEW2_USER_DATA_FOLDER:profileDir,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port};
  if(nativeProfile){
    const policy=String.raw`HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2`;
-   for(const image of ['mecraft-launcher.exe','medoc.exe']){
+   for(const image of ['mecraft-launcher.exe','medoc-1.0.5.exe']){
      await run('reg.exe',['add',policy+'\\AdditionalBrowserArguments','/v',image,'/t','REG_SZ','/d','--remote-debugging-port='+port,'/f'],{windowsHide:true,timeout:10000});
      await run('reg.exe',['add',policy+'\\UserDataFolder','/v',image,'/t','REG_SZ','/d',profileDir,'/f'],{windowsHide:true,timeout:10000});
    }
