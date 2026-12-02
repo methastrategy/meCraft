@@ -1,0 +1,32 @@
+name: Verify Windows Launcher installer upgrade
+on:
+  push:
+    branches: [qa/launcher-manual-upgrade]
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mecraft-launcher/src-tauri
+      - run: npm ci
+      - name: Build unsigned 1.14 installer for the disposable runner
+        run: npm run desktop:build --workspace=@mecraft/launcher -- --ci --bundles nsis
+      - name: Install 1.0.13, upgrade to 1.14, and reopen the same edited DOCX
+        shell: pwsh
+        run: |
+          $old = Join-Path $env:RUNNER_TEMP 'meCraft_1.0.13_x64-setup.exe'
+          curl.exe --fail --location --retry 3 --output $old https://github.com/methastrategy/meCraft/releases/download/1.0.13/meCraft_1.0.13_x64-setup.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $new = Get-ChildItem 'apps/mecraft-launcher/src-tauri/target/release/bundle/nsis' -Filter '*1.14.0*x64*setup.exe' | Select-Object -First 1
+          if (!$new) { throw 'Missing 1.14 installer' }
+          node scripts/qa-launcher-manual-upgrade.cjs $old $new.FullName
