@@ -7116,6 +7116,11 @@ console.log(initializeStudio(pdfStudio));`,
         const targetEl = document.getElementById(targetId);
         if (targetEl) {
           e.preventDefault();
+          if (targetId === 'shared-product-library') {
+            const stickyHeight = Array.from(document.querySelectorAll('.portal-header, .portal-filter-bar'))
+              .reduce((height, element) => height + element.getBoundingClientRect().height, 0);
+            targetEl.style.scrollMarginTop = `${Math.ceil(stickyHeight) + 12}px`;
+          }
           targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       });
