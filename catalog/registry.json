@@ -17,7 +17,7 @@
         "th": "ศูนย์กลางคลังผลิตภัณฑ์ meCraft บน Windows และเว็บ ตรวจขนาดและ SHA-256 ก่อนติดตั้ง เปิดใช้งานแอปในเครื่องได้แม้ไม่มีอินเทอร์เน็ต"
       },
       "status": "active",
-      "version": "1.14.1",
+      "version": "1.14.2",
       "icon": "mecraft",
       "image": "/branding/mecraft-suite-wide.webp",
       "accentColor": "#c5a45e",
@@ -33,13 +33,13 @@
       ],
       "specs": {
         "en": [
-          "Single meCraft_1.14.1_x64-setup.exe Windows 10/11 64-bit Installer",
+          "Single meCraft_1.14.2_x64-setup.exe Windows 10/11 64-bit Installer",
           "SHA-256 & Size Verification for Managed Packages",
           "Offline-Capable Local Library & Launch",
           "Shared Catalog v2 Across Web & Windows"
         ],
         "th": [
-          "ตัวติดตั้ง Windows 10/11 64-bit ไฟล์เดียว meCraft_1.14.1_x64-setup.exe",
+          "ตัวติดตั้ง Windows 10/11 64-bit ไฟล์เดียว meCraft_1.14.2_x64-setup.exe",
           "ตรวจขนาดไฟล์และ SHA-256 ก่อนติดตั้งแอปในเครื่อง",
           "เปิดแอปที่ติดตั้งไว้ได้แม้ไม่มีอินเทอร์เน็ต",
           "ใช้แค็ตตาล็อกกลาง v2 ร่วมกันระหว่างเว็บและ Windows"
@@ -53,12 +53,12 @@
           "platform": "windows",
           "type": "windows-exe",
           "stability": "stable",
-          "version": "1.14.1",
-          "releaseTag": "1.14.1",
+          "version": "1.14.2",
+          "releaseTag": "1.14.2",
           "arch": "x64",
-          "url": "https://github.com/methastrategy/meCraft/releases/download/1.14.1/meCraft_1.14.1_x64-setup.exe",
-          "sizeBytes": 97349904,
-          "sha256": "69a1862feb6138451d679f3131ed02256450af24580355b95797a9aeb00b8d94",
+          "url": "https://github.com/methastrategy/meCraft/releases/download/1.14.2/meCraft_1.14.2_x64-setup.exe",
+          "sizeBytes": 97363963,
+          "sha256": "f1e7def91c437194877df9882153d880ee82fac741fced4731833954b7c13161",
           "manualOnly": true,
           "launcherManaged": false
         },
@@ -66,7 +66,7 @@
           "platform": "web",
           "type": "web-app",
           "stability": "stable",
-          "version": "1.14.1",
+          "version": "1.14.2",
           "url": "https://mecrafts.vercel.app/"
         }
       ]
