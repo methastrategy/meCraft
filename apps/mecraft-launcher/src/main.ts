@@ -3002,8 +3002,7 @@ console.log(initializeStudio(pdfStudio));`,
     <header class="ws-titlebar" data-tauri-drag-region>
       <div class="ws-titlebar-left" data-tauri-drag-region>
         <img src="./branding/mecraft-suite.png" class="ws-titlebar-icon" alt="" onerror="this.style.display='none'" />
-        <span class="ws-titlebar-text" data-tauri-drag-region>meCraft (${formatLauncherVersion(launcherVersion)})</span>
-        <span class="ws-titlebar-badge" data-tauri-drag-region style="font-size: 10px; font-weight: 700; color: #d4af37; background: rgba(212, 175, 55, 0.15); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 4px; padding: 1px 6px; margin-left: 8px;">OFFICIAL SUITE</span>
+        <span class="ws-titlebar-text" data-tauri-drag-region>meCraft (${launcherVersion.split('.').slice(0, 2).join('.')})</span>
       </div>
       <div class="ws-titlebar-controls">
         <button type="button" class="ws-win-btn" id="ws-win-min" aria-label="Minimize" title="Minimize">
@@ -3091,8 +3090,8 @@ console.log(initializeStudio(pdfStudio));`,
         return `<div class="ws-view ws-view-detail">${renderProductDetailView(product, {
           lang: this.lang,
           isDesktop: true,
-          localStatus: product.id === 'medoc' ? this.meDocStatus ?? undefined : undefined,
-          meDocAction: product.id === 'medoc' ? action : undefined,
+          localStatus: (product.id === 'medocs' || product.id === 'medoc') ? this.meDocStatus ?? undefined : undefined,
+          meDocAction: (product.id === 'medocs' || product.id === 'medoc') ? action : undefined,
           meDocBusy: this.meDocBusy,
           meDocMessage: this.meDocMessage,
           meDocError: this.meDocError,
@@ -3119,7 +3118,7 @@ console.log(initializeStudio(pdfStudio));`,
   private renderInstalledView(): string {
     const th = this.lang === 'th';
     const installedMedoc = this.meDocStatus?.installed === true;
-    const installedProducts = this.catalogProducts.filter(p => p.id === 'medoc' && installedMedoc);
+    const installedProducts = this.catalogProducts.filter(p => (p.id === 'medocs' || p.id === 'medoc') && installedMedoc);
     return `
     <div class="ws-view ws-view-installed">
       <header class="ws-view-header">
@@ -3131,9 +3130,7 @@ console.log(initializeStudio(pdfStudio));`,
         ${installedProducts.map(p => renderCatalogProductCard(p, {
           lang: this.lang,
           isDesktop: true,
-          localStatus: p.id === 'medoc'
-            ? this.meDocStatus ?? { installed: false }
-            : { installed: true, version: p.version },
+          localStatus: this.meDocStatus ?? undefined,
         })).join('')}
       </div>
     </div>`;
@@ -3202,7 +3199,7 @@ console.log(initializeStudio(pdfStudio));`,
 
           <!-- Seamless Dropzone & File Browse Seam (Preserving Tests & Native Drop) -->
           <div class="ide-drop-target" id="ws-universal-dropzone" role="region" aria-label="File dropzone">
-            <input type="file" id="ws-file-input" style="display:none;" multiple />
+            <input type="file" id="ws-file-input" hidden="" multiple />
             <div class="ide-drop-inner" id="ws-btn-browse" title="${isTh ? 'คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวาง' : 'Click to browse or drop files'}">
               <span style="font-size:16px;">⚡</span>
               <div style="display:flex; flex-direction:column; min-width:0; overflow:hidden;">
@@ -3441,7 +3438,7 @@ console.log(initializeStudio(pdfStudio));`,
           <button type="button" class="ws-btn-subtle" id="ws-btn-browse">
             <span>${isTh ? 'เลือกไฟล์…' : 'Browse…'}</span>
           </button>
-          <input type="file" id="ws-file-input" style="display:none;" multiple />
+          <input type="file" id="ws-file-input" hidden="" multiple />
         </div>
       </div>
 
@@ -3455,7 +3452,7 @@ console.log(initializeStudio(pdfStudio));`,
               role="tab"
               aria-selected="${this.libraryTab === 'all'}"
             >
-              <span>${isTh ? 'ทั้งหมด' : 'All'} (${this.catalogProducts.length})</span>
+              <span>${isTh ? 'ทั้งหมด' : 'All'} (${this.studioProducts.length})</span>
             </button>
             <button
               type="button"
@@ -3464,7 +3461,7 @@ console.log(initializeStudio(pdfStudio));`,
               role="tab"
               aria-selected="${this.libraryTab === 'installed'}"
             >
-              <span>✓ ${isTh ? 'ติดตั้งแล้ว' : 'Installed'} (${this.getInstalledCount()})</span>
+              <span>✓ ${isTh ? 'ติดตั้งแล้ว' : 'Installed'} (${this.getDesktopLibraryProducts('installed').length})</span>
             </button>
             <button
               type="button"
@@ -3473,7 +3470,7 @@ console.log(initializeStudio(pdfStudio));`,
               role="tab"
               aria-selected="${this.libraryTab === 'available'}"
             >
-              <span>⚡ ${isTh ? 'พร้อมใช้งาน' : 'Available'} (${this.getAvailableCount()})</span>
+              <span>⚡ ${isTh ? 'พร้อมใช้งาน' : 'Available'} (${this.getDesktopLibraryProducts('available').length})</span>
             </button>
             <button
               type="button"
@@ -3482,7 +3479,7 @@ console.log(initializeStudio(pdfStudio));`,
               role="tab"
               aria-selected="${this.libraryTab === 'upcoming'}"
             >
-              <span>🔒 ${isTh ? 'กำลังพัฒนา' : 'Upcoming'} (${this.getUpcomingCount()})</span>
+              <span>🔒 ${isTh ? 'กำลังพัฒนา' : 'Upcoming'} (${this.getDesktopLibraryProducts('upcoming').length})</span>
             </button>
           </div>
 
@@ -3509,31 +3506,30 @@ console.log(initializeStudio(pdfStudio));`,
     </div>`;
   }
 
-  private getInstalledCount(): number {
-    const installedMedoc = this.meDocStatus?.installed === true;
-    return this.catalogProducts.filter(p => p.id === 'mecraft' || (p.id === 'medoc' && installedMedoc)).length;
+  private get studioProducts(): CatalogProduct[] {
+    return this.catalogProducts.filter(product => product.id !== 'mecraft');
   }
 
-  private getAvailableCount(): number {
-    const installedMedoc = this.meDocStatus?.installed === true;
-    return this.catalogProducts.filter(p => p.status === 'active' && !(p.id === 'medoc' && installedMedoc) && p.id !== 'mecraft').length;
-  }
-
-  private getUpcomingCount(): number {
-    return this.catalogProducts.filter(p => p.status !== 'active').length;
+  private getDesktopLibraryProducts(tab: typeof this.libraryTab): CatalogProduct[] {
+    const studios = this.studioProducts;
+    switch (tab) {
+      case 'installed':
+        return this.meDocStatus?.installed
+          ? studios.filter(product => product.id === 'medocs' || product.id === 'medoc')
+          : [];
+      case 'available':
+        return studios.filter(product =>
+          product.status === 'active' && ['medocs', 'medoc', 'meide'].includes(product.id),
+        );
+      case 'upcoming':
+        return studios.filter(product => product.status !== 'active');
+      default:
+        return studios;
+    }
   }
 
   private renderDesktopLibraryCards(): string {
-    const installedMedoc = this.meDocStatus?.installed === true;
-    let items = this.catalogProducts;
-
-    if (this.libraryTab === 'installed') {
-      items = items.filter(p => p.id === 'mecraft' || (p.id === 'medoc' && installedMedoc));
-    } else if (this.libraryTab === 'available') {
-      items = items.filter(p => p.status === 'active' && !(p.id === 'medoc' && installedMedoc) && p.id !== 'mecraft');
-    } else if (this.libraryTab === 'upcoming') {
-      items = items.filter(p => p.status !== 'active');
-    }
+    let items = this.getDesktopLibraryProducts(this.libraryTab);
 
     if (this.searchQuery.trim()) {
       const q = this.searchQuery.toLowerCase();
@@ -3553,11 +3549,7 @@ console.log(initializeStudio(pdfStudio));`,
     return items.map(product => renderCatalogProductCard(product, {
       lang: this.lang,
       isDesktop: true,
-      localStatus: product.id === 'medoc'
-        ? (this.meDocStatus ?? { installed: false })
-        : product.id === 'mecraft'
-          ? { installed: true, version: product.version }
-          : undefined,
+      localStatus: (product.id === 'medocs' || product.id === 'medoc') ? this.meDocStatus ?? undefined : undefined,
     })).join('');
   }
 
@@ -3650,7 +3642,7 @@ console.log(initializeStudio(pdfStudio));`,
   }
 
   private renderSharedCatalogCards(isDesktop: boolean): string {
-    let items = filterCatalogProducts(this.catalogProducts, {
+    let items = filterCatalogProducts(this.studioProducts, {
       query: this.searchQuery,
       category: this.activeFilter,
       platform: this.activePlatformFilter,
@@ -5948,7 +5940,7 @@ console.log(initializeStudio(pdfStudio));`,
           <div class="spotlight-section-heading">
             <span class="section-eyebrow">${isTh ? 'โปรแกรมเรือธงพร้อมใช้งาน · พรีวิวหน้าต่างทำงานจริง' : 'FLAGSHIP WORKSTATIONS · INTERACTIVE COCKPIT PREVIEW'}</span>
             <h2 class="spotlight-section-title">${isTh ? 'สตูดิโอหลักที่เปิดใช้งานวันนี้ และแผนพัฒนารุ่นถัดไป' : 'Active Production Workstations & Upcoming Lab'}</h2>
-            <p class="spotlight-section-subtitle">${isTh ? 'เริ่มต้นใช้งานทันทีกับ meDocs และ meIDE แบบประมวลผลในเครื่อง 100% ส่วนชุดสตูดิโอเฉพาะทางอื่นๆ กำลังอยู่ระหว่างการพัฒนา' : 'Launch meDocs and meIDE immediately with 100% local RAM privacy, while next-wave creative studios remain under active engineering.'}</p>
+            <p class="spotlight-section-subtitle">${isTh ? 'เริ่มใช้งาน meDocs และ meIDE หรือสำรวจสตูดิโอที่เปิดให้ใช้และรุ่นทดลองในคลังด้านล่าง' : 'Start with meDocs and meIDE, or explore released and preview studios in the library below.'}</p>
           </div>
           <div class="studio-nav-wrapper">
             <nav class="studio-nav-bar" role="tablist" aria-label="Featured Studios Quick Switcher">
@@ -5964,7 +5956,7 @@ console.log(initializeStudio(pdfStudio));`,
         <!-- 2. Shared Product Library -->
         <div class="showcase-header showcase-library-header">
           <div class="showcase-header-left">
-            <div class="section-eyebrow" aria-hidden="true">${this.catalogProducts.length} SHARED PRODUCTS · WEB &amp; WINDOWS</div>
+            <div class="section-eyebrow" aria-hidden="true">${this.studioProducts.length} SHARED PRODUCTS · WEB &amp; WINDOWS</div>
             <h2 class="section-title" id="apps-title">${isTh ? 'คลังผลิตภัณฑ์ meCrafts &amp; meCraft' : 'meCrafts &amp; meCraft Shared Product Library'}</h2>
             <p class="section-subtitle">${isTh ? 'ค้นหา กรองตามหมวด แพลตฟอร์ม และสถานะ สำรวจโปรแกรม แชร์ลิงก์ /apps/<id>/ หรือดาวน์โหลดรุ่น Windows ได้โดยไม่ต้องล็อกอิน' : 'Search and filter by category, platform, and status. Explore studios, share /apps/<id>/ links, or download for Windows without signing in.'}</p>
           </div>
@@ -6039,7 +6031,8 @@ console.log(initializeStudio(pdfStudio));`,
     const desc = app.description[this.lang];
     const engineText = app.enginePill ? app.enginePill[this.lang] : '100% In-Device Memory';
     const specsList = app.specs ? app.specs[this.lang] : [];
-    const webRoute = app.downloadUrl || `/${app.id}/`;
+    const webChannel = this.studioProducts.find(product => product.id === app.id)?.channels.find(channel => channel.type === 'web-app');
+    const webRoute = webChannel?.url || app.downloadUrl || `/${app.id}/`;
     const displayName = app.id === 'coming-soon'
       ? (isTh ? 'Coming Soon · สตูดิโอรุ่นถัดไป' : 'Coming Soon · Next-Wave Studios')
       : app.name;
@@ -6086,7 +6079,7 @@ console.log(initializeStudio(pdfStudio));`,
           <div class="spotlight-action-row">
             ${isActive ? `
               <div class="spotlight-actions-flex">
-                <a href="${webRoute}" class="spotlight-cta-btn spotlight-cta-island" data-launch-web-studio="${app.id}">
+                <a href="${escapeHtml(webRoute)}" class="spotlight-cta-btn spotlight-cta-island">
                   <span class="spotlight-cta-label">${isTh ? `เปิดใช้งาน ${app.name}` : `Launch ${app.name}`}</span>
                   <span class="spotlight-cta-trailing" aria-hidden="true">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
@@ -7472,7 +7465,7 @@ console.log(initializeStudio(pdfStudio));`,
 
     document.querySelectorAll<HTMLButtonElement>('[data-lib-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const tab = btn.dataset.libTab as any;
+        const tab = btn.getAttribute('data-lib-tab') as typeof this.libraryTab | null;
         if (tab && this.libraryTab !== tab) {
           this.libraryTab = tab;
           this.render();

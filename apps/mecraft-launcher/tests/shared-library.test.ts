@@ -219,6 +219,7 @@ describe('Shared Product Catalog v2 & Build Validation', () => {
       expect(medocDetail).not.toContain(installer.url);
       const webDetail = renderProductDetailView(medoc, { lang: 'th', isDesktop: false });
       expect(webDetail).toContain(installer.url);
+      expect(webDetail).toContain('href="https://medocument.vercel.app/"');
       expect(webDetail).not.toContain(managed.url);
 
       const retryDetail = renderProductDetailView(medoc, { lang: 'th', isDesktop: true, localStatus: { installed: false }, meDocAction: 'retry' });
@@ -248,6 +249,8 @@ describe('Shared Product Catalog v2 & Build Validation', () => {
     win.location.search = '?mode=web';
     win.history = { pushState: vi.fn(), replaceState: vi.fn() };
     new MeCraftsPortal();
+
+    expect(doc.getElementById('web-shared-catalog-grid')?.querySelector('[data-product-id="mecraft"]')).toBeNull();
 
     // Web search filters #web-shared-catalog-grid without duplicating #btn-lang listeners
     const searchInput = doc.getElementById('apps-search') as HTMLInputElement;
@@ -297,7 +300,27 @@ describe('Shared Product Catalog v2 & Build Validation', () => {
     };
     desktopDom.win.location.search = '?skipSteam=1';
     desktopDom.win.history = { pushState: vi.fn(), replaceState: vi.fn() };
-    new MeCraftsPortal();
+    const desktopPortal = new MeCraftsPortal();
+    const cards = () => Array.from(desktopDom.doc.getElementById('ws-shared-catalog-grid')!.querySelectorAll('.shared-product-card'));
+    const tab = (id: string) => desktopDom.doc.querySelector(`[data-lib-tab="${id}"]`) as HTMLButtonElement;
+    const cardIds = () => cards().map(card => card.getAttribute('data-product-id'));
+    expect(desktopDom.doc.querySelector('.ws-titlebar-text')?.textContent).toBe('meCraft (1.14)');
+    expect(desktopDom.doc.body.innerHTML).not.toContain('OFFICIAL SUITE');
+    expect(desktopDom.doc.body.innerHTML).toMatch(/id="ws-file-input"[^>]*\bhidden/);
+    expect(cardIds()).not.toContain('mecraft');
+    expect(tab('all').textContent).toContain(`(${cards().length})`);
+    (desktopPortal as any).meDocStatus = { installed: true, version: '1.0.5' };
+    tab('installed').click();
+    expect(cardIds()).toEqual(['medocs']);
+    expect(cards()[0].textContent).toContain('v1.0.5');
+    tab('available').click();
+    expect(cardIds().sort()).toEqual(['medocs', 'meide']);
+    expect(tab('available').textContent).toContain('(2)');
+    tab('upcoming').click();
+    expect(cardIds()).not.toContain('medocs');
+    expect(cardIds()).not.toContain('meide');
+    expect(tab('upcoming').textContent).toContain(`(${cards().length})`);
+    tab('all').click();
     const wsSearch = desktopDom.doc.getElementById('ws-studios-search-input') as HTMLInputElement;
     expect(wsSearch).not.toBeNull();
     wsSearch.value = 'medocs';

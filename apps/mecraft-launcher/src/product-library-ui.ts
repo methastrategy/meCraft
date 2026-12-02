@@ -305,10 +305,14 @@ export function renderProductDetailView(
         <div class="detail-channel-actions">
           ${isWeb ? `
             ${opts.isDesktop ? `
-              <span class="shared-pwa-chip">${th ? 'เว็บแอป' : 'Web App'}</span>
+              ${product.status === 'active' ? `
+                <button type="button" class="shared-btn-primary" data-open-web-url="${esc(ch.url)}">
+                  ${th ? 'เปิดบนเว็บ' : 'Open on Web'}
+                </button>
+              ` : ''}
             ` : `
               ${product.id !== 'mecraft' && product.status === 'active' ? `
-                <a href="/${esc(product.id)}/" class="shared-btn-primary">🚀 ${th ? `เปิด ${esc(product.name)} บนเว็บ` : `Open ${esc(product.name)} on Web`}</a>
+                <a href="${esc(ch.url)}" class="shared-btn-primary">🚀 ${th ? `เปิด ${esc(product.name)} บนเว็บ` : `Open ${esc(product.name)} on Web`}</a>
               ` : ''}
               <button type="button" class="shared-btn-secondary" data-open-homescreen-guide="true">${th ? 'เพิ่มไปยังหน้าจอโฮม' : 'Add to Home Screen'}</button>
             `}
