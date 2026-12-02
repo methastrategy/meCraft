@@ -17,10 +17,10 @@ async function connect(page){
  const evaluate=async(expression)=>{const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);return r.result.value;};
  return {send,evaluate,id:page.id,close:()=>ws.close(),on:(event,fn)=>listeners.set(event,[...(listeners.get(event)??[]),fn])};
 }
-async function launch(qa,profile='current',offline=false,exe=path.join(qa,'release','mecraft-launcher.exe')){
+async function launch(qa,profile='current',offline=false,exe=path.join(qa,'release','mecraft-launcher.exe'),nativeProfile=false){
  const port=await freePort();
- const appdata=path.join(qa,'isolated-local-data');
- const profileDir=path.join(qa,'webview-'+profile);
+ const appdata=nativeProfile ? process.env.LOCALAPPDATA : path.join(qa,'isolated-local-data');
+ const profileDir=nativeProfile ? path.join(appdata,'com.mecraft.medocs') : path.join(qa,'webview-'+profile);
  await fs.mkdir(appdata,{recursive:true});
  const env={...process.env,LOCALAPPDATA:appdata,WEBVIEW2_USER_DATA_FOLDER:profileDir,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port};
  if(offline){
@@ -107,7 +107,7 @@ async function reopenStored(editor){
 
 async function setup(exe, expected) {
  const installer=path.join(process.env.LOCALAPPDATA,'meCraft','mecraft-launcher.exe');
- const result=await run('powershell.exe',['-NoProfile','-Command',"$p=Start-Process -FilePath $env:MECRAFT_QA_INSTALLER -ArgumentList '/S' -PassThru -Wait; exit $p.ExitCode"],{
+ await run('powershell.exe',['-NoProfile','-Command',"$p=Start-Process -FilePath $env:MECRAFT_QA_INSTALLER -ArgumentList '/S' -PassThru -Wait; exit $p.ExitCode"],{
   env:{...process.env,MECRAFT_QA_INSTALLER:exe},timeout:180000,windowsHide:true
  });
  const {stdout}=await run('powershell.exe',['-NoProfile','-Command',"(Get-Item -LiteralPath $env:MECRAFT_QA_INSTALLED).VersionInfo.ProductVersion"],{
@@ -152,9 +152,18 @@ async function checkManualUpdate(a) {
  assert.equal(checks,1);
  assert.equal(await a.ui.evaluate("document.querySelector('.version-val.current').textContent"),'v1.14');
  assert.equal(await a.ui.evaluate("document.querySelector('#btn-update-now').href"),page);
- await a.ui.evaluate(`(()=>{const tauri=window.__TAURI_INTERNALS__; const run=tauri.invoke;window.qaUpdateCalls=[];window.qaBrowserCalls=[];tauri.invoke=function(command,args,...rest){if(command==='update_launcher'||command==='open_browser_url'){window.qaUpdateCalls.push([command,args]);return Promise.resolve();}return run.call(this,command,args,...rest);};window.open=url=>window.qaBrowserCalls.push(url);document.querySelector('#btn-update-now').click()})()`);
+ await a.ui.evaluate(`(()=>{const run=window.fetch.bind(window);window.qaUpdateCalls=[];window.qaBrowserCalls=[];window.fetch=function(input,opts){const command=new URL(input,location.href).pathname.slice(1);if(command==='update_launcher'||command==='open_browser_url'){window.qaUpdateCalls.push([command,JSON.parse(opts.body)]);return Promise.resolve(new Response('null',{headers:{'Tauri-Response':'ok','Content-Type':'application/json'}}));}return run(input,opts);};const ipc=window.chrome?.webview;
+    if(ipc?.postMessage){const send=ipc.postMessage.bind(ipc);ipc.postMessage=function(raw){
+      const message=JSON.parse(raw);
+      if(message.cmd==='open_browser_url'||message.cmd==='update_launcher'){
+        window.qaUpdateCalls.push([message.cmd,message.payload]);
+        window.__TAURI_INTERNALS__.runCallback(message.callback,null);
+        return;
+      }
+      return send(raw);
+    };}window.open=url=>window.qaBrowserCalls.push(url);const link=document.querySelector('#btn-update-now');const ev=new MouseEvent('click',{bubbles:true,cancelable:true});window.qaClickResult=link.dispatchEvent(ev);})()`);
  await waitFor(()=>a.ui.evaluate("window.qaUpdateCalls.length||window.qaBrowserCalls.length"),'download link handoff');
- const calls=await a.ui.evaluate("({tauri:window.qaUpdateCalls,browser:window.qaBrowserCalls})");
+ const calls=await a.ui.evaluate("({tauri:window.qaUpdateCalls,browser:window.qaBrowserCalls, fetch: window.fetch.toString().slice(0,90), post: window.chrome?.webview?.postMessage?.toString().slice(0,90)})");
  assert.ok(calls.tauri.some(([command,args])=>command==='open_browser_url'&&args.url===page)||calls.browser.includes(page));
  assert.equal(calls.tauri.some(([command])=>command==='update_launcher'),false);
  console.log('PASS manual check showed a synthetic newer version only after clicking, then handed off to the official download page without an install request');
@@ -163,13 +172,19 @@ async function checkManualUpdate(a) {
 (async()=>{
  const [old, latest, extractedOld, extractedLatest]=process.argv.slice(2);
  const root=await fs.mkdtemp(path.join(require('node:os').tmpdir(),'mecraft-upgrade-qa-'));
+ if(old==='--manual-only'){
+   const a=await launch(root,'manual-only',false,latest);
+   try{await checkManualUpdate(a);}finally{await a.close();}
+   return;
+ }
  const file=path.join(root,'Recovery-QA.docx');
  await createFixture(file);
  const original=await hashFile(file);
  const channel={version:'1.0.5',sha256:'4f881c3fa2a0b8669c574246b46e0d96a7947e8aca4e2ed076f36b33b8b948ca'};
  assert.equal(await hashFile(old),'ba19fda74f8c978abd6a04b868aac4a0b1cc79622a109d191fbc668e1fe52a32');
+ if(!extractedOld) assert.equal(process.env.GITHUB_ACTIONS,'true','native installation is reserved for the disposable Windows runner');
  const installed=extractedOld || await setup(old,/^1[.]0[.]13(?:[.]0)?$/);
- const first=await launch(root,'same-user',false,installed);
+ const first=await launch(root,'same-user',false,installed,!extractedOld);
  let firstDoc;
  let id;
  try {
@@ -184,7 +199,7 @@ async function checkManualUpdate(a) {
  }
  const upgraded=extractedLatest || await setup(latest,/^1[.]14[.]0(?:[.]0)?$/);
  if(!extractedOld) assert.equal(upgraded,installed,'upgraded the same install path');
- const second=await launch(root,'same-user',false,upgraded);
+ const second=await launch(root,'same-user',false,upgraded,!extractedOld);
  let secondDoc;
  try {
    await verifyInstalled(second,channel);
