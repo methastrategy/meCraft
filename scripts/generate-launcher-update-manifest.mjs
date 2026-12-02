@@ -41,11 +41,11 @@ fs.mkdirSync(updatesDir, { recursive: true });
 
 const manifestPath = path.join(updatesDir, 'stable.json');
 const sigPath = `${manifestPath}.sig`;
-if (winChannel.version !== version && `${winChannel.version}.0` !== version) {
+if (winChannel.manualOnly === true || (winChannel.version !== version && `${winChannel.version}.0` !== version)) {
   if (!fs.existsSync(manifestPath) || !fs.existsSync(sigPath)) {
     throw new Error('Cannot generate a stable update before publishing the matching Windows installer.');
   }
-  console.log('[generate-updater-feed] Preserving the published feed while preparing a new Launcher version.');
+  console.log('[generate-updater-feed] Preserving the published feed for a manual download or an unpublished Launcher version.');
   process.exit(0);
 }
 const manifest = {

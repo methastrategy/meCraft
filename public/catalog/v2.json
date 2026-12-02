@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-01T06:10:19.331Z",
+  "generatedAt": "2026-12-02T22:33:47.351Z",
   "products": [
     {
       "id": "mecraft",
@@ -12,14 +12,14 @@
       },
       "tagline": {
         "en": "Official meCraft Hub & Windows Launcher for Private-First Studios",
-        "th": "ศูนย์รวมและตัวจัดการแอป meCraft บน Windows พร้อมระบบติดตั้งและอัปเดตที่ตรวจยืนยันแล้ว"
+        "th": "ศูนย์รวมและตัวจัดการแอป meCraft บน Windows พร้อมคลังแอปและตัวติดตั้งสำหรับดาวน์โหลดเอง"
       },
       "description": {
         "en": "Central Windows launcher and web portal for meCraft studios. Installs verified packages with SHA-256 checks, launches offline apps, and syncs account entitlements.",
         "th": "ศูนย์กลางคลังผลิตภัณฑ์ meCraft บน Windows และเว็บ ตรวจขนาดและ SHA-256 ก่อนติดตั้ง เปิดใช้งานแอปในเครื่องได้แม้ไม่มีอินเทอร์เน็ต"
       },
       "status": "active",
-      "version": "1.0.13",
+      "version": "1.14",
       "icon": "mecraft",
       "image": "/branding/mecraft-suite-wide.webp",
       "accentColor": "#c5a45e",
@@ -35,13 +35,13 @@
       ],
       "specs": {
         "en": [
-          "Single meCraft_1.0.13_x64-setup.exe Windows 10/11 64-bit Installer",
+          "Single meCraft_1.14_x64-setup.exe Windows 10/11 64-bit Installer",
           "SHA-256 & Size Verification for Managed Packages",
           "Offline-Capable Local Library & Launch",
           "Shared Catalog v2 Across Web & Windows"
         ],
         "th": [
-          "ตัวติดตั้ง Windows 10/11 64-bit ไฟล์เดียว meCraft_1.0.13_x64-setup.exe",
+          "ตัวติดตั้ง Windows 10/11 64-bit ไฟล์เดียว meCraft_1.14_x64-setup.exe",
           "ตรวจขนาดไฟล์และ SHA-256 ก่อนติดตั้งแอปในเครื่อง",
           "เปิดแอปที่ติดตั้งไว้ได้แม้ไม่มีอินเทอร์เน็ต",
           "ใช้แค็ตตาล็อกกลาง v2 ร่วมกันระหว่างเว็บและ Windows"
@@ -55,19 +55,20 @@
           "platform": "windows",
           "type": "windows-exe",
           "stability": "stable",
-          "version": "1.0.13",
-          "releaseTag": "1.0.13",
+          "version": "1.14",
+          "releaseTag": "1.14",
           "arch": "x64",
-          "url": "https://github.com/methastrategy/meCraft/releases/download/1.0.13/meCraft_1.0.13_x64-setup.exe",
-          "sizeBytes": 96104095,
-          "sha256": "ba19fda74f8c978abd6a04b868aac4a0b1cc79622a109d191fbc668e1fe52a32",
+          "url": "https://github.com/methastrategy/meCraft/releases/download/1.14/meCraft_1.14_x64-setup.exe",
+          "sizeBytes": 97334883,
+          "sha256": "5e621c1e7b93e06265599325ab586148530c844debfeca45b073023401d30fbb",
+          "manualOnly": true,
           "launcherManaged": false
         },
         {
           "platform": "web",
           "type": "web-app",
           "stability": "stable",
-          "version": "1.0.13",
+          "version": "1.14",
           "url": "https://mecrafts.vercel.app/"
         }
       ]
