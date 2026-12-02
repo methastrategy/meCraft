@@ -5,7 +5,8 @@ vi.mock('../src/launcher-updater', async (importOriginal) => ({
   takeLauncherUpdateResult: vi.fn().mockResolvedValue(null),
   clearLauncherUpdateResult: vi.fn().mockResolvedValue(undefined),
 }));
-import { formatLauncherVersion } from '../src/launcher-updater';
+import { checkLauncherDownload, formatLauncherVersion } from '../src/launcher-updater';
+import registry from '../../../catalog/registry.json';
 import { setupMockDom } from '../../../packages/studio-shell/tests/mock-dom';
 import {
   getDefaultCatalog,
@@ -767,78 +768,7 @@ describe('meCraft Launcher Core & Catalog Engine', () => {
     });
   });
 
-  describe('Steam Startup Auto-Updater, Desktop Google Auth, and Web 6-Digit OTP Hub', () => {
-    it('Step 1: executes Steam-style startup auto-updater sequence with progress telemetry', async () => {
-      const { doc } = setupMockDom();
-      doc.body.innerHTML = '<div id="app"></div>';
-      const portal = new MeCraftsPortal();
-      portal.forceDesktopMode = true;
-
-      expect(portal.isSteamUpdating).toBe(false);
-
-      // Trigger Steam update check with accelerated speed for tests (10ms per step)
-      const updatePromise = portal.runSteamStartupUpdate({ speedMs: 10, force: true });
-      expect(portal.isSteamUpdating).toBe(true);
-      expect(portal.steamUpdateStep).toBe(1);
-      expect(portal.steamUpdateLogs.length).toBeGreaterThanOrEqual(1);
-
-      (portal as any).render();
-      const overlay = doc.getElementById('steam-splash-overlay');
-      expect(overlay).not.toBeNull();
-      expect(doc.getElementById('steam-progress-bar')).not.toBeNull();
-      expect(doc.getElementById('steam-log-terminal')).not.toBeNull();
-      expect(doc.getElementById('btn-steam-skip')).not.toBeNull();
-
-      // Await sequence completion
-      await updatePromise;
-      expect(portal.steamUpdateCompleted).toBe(true);
-      expect(portal.steamUpdateProgress).toBe(100);
-      expect(portal.isSteamUpdating).toBe(false);
-    });
-
-    it('Step 1.1: executes Steam silent auto-updater with progress telemetry when new version is detected', async () => {
-      const { doc } = setupMockDom();
-      doc.body.innerHTML = '<div id="app"></div>';
-      const portal = new MeCraftsPortal();
-      portal.forceDesktopMode = true;
-
-      let applyCalled = false;
-      (portal as any).bridge.applyLauncherUpdate = async (_url: string, onProgress?: any) => {
-        applyCalled = true;
-        if (onProgress) {
-          onProgress({
-            appId: 'mecraft-suite' as any,
-            downloadedBytes: 90 * 1024 * 1024,
-            totalBytes: 90 * 1024 * 1024,
-            percent: 100,
-            speedBps: 15 * 1024 * 1024,
-          });
-        }
-        return { success: true };
-      };
-
-      // Mock updateInfo directly to trigger silent auto-update
-      vi.spyOn(await import('@mecraft/core-bridge'), 'checkSoftwareUpdate').mockResolvedValueOnce({
-        hasUpdate: true,
-        currentVersion: '1.0.0',
-        latestVersion: '1.1.0',
-        releaseTag: 'v1.1.0',
-        releaseTitle: 'meCraft v1.1.0',
-        releaseDate: '2026-11-25',
-        changelog: ['Steam silent auto-updater patch'],
-        htmlUrl: 'https://example.com/releases/v1.1.0',
-        suiteAsset: { name: 'meCraft-Setup.exe', downloadUrl: 'https://example.com/meCraft-Setup.exe', sizeBytes: 90000000, contentType: 'application/octet-stream' },
-        allAssets: [],
-        checkedAt: Date.now(),
-      });
-
-      await portal.runSteamStartupUpdate({ speedMs: 5, force: true });
-      expect(applyCalled).toBe(true);
-      expect(portal.steamUpdateCompleted).toBe(true);
-      expect(portal.steamUpdateProgress).toBe(100);
-      expect(portal.isSteamUpdating).toBe(false);
-    });
-
+  describe('Launcher Updates, Desktop Google Auth, and Web 6-Digit OTP Hub', () => {
     it('Step 1: supports skip button dismissing Steam updater overlay immediately', () => {
       const { doc } = setupMockDom();
       doc.body.innerHTML = '<div id="app"></div>';
@@ -856,114 +786,77 @@ describe('meCraft Launcher Core & Catalog Engine', () => {
       expect(portal.isSteamUpdating).toBe(false);
     });
 
-    it('Step 1.2: launches directly to workstation or auth without showing update dialog when already up-to-date', async () => {
+    it('checks the official catalog only when asked and offers manual downloads', async () => {
       const { doc } = setupMockDom();
       doc.body.innerHTML = '<div id="app"></div>';
-      const portal = new MeCraftsPortal();
-      portal.forceDesktopMode = true;
-
-      // Mock update check to report no updates (already latest version)
-      vi.spyOn(await import('@mecraft/core-bridge'), 'checkSoftwareUpdate').mockResolvedValueOnce({
-        hasUpdate: false,
-        currentVersion: '1.0.3',
-        latestVersion: '1.0.3',
-        releaseTag: 'v1.0.3',
-        releaseTitle: 'meCraft v1.0.3',
-        releaseDate: '2026-11-25',
-        changelog: [],
-        htmlUrl: 'https://example.com/releases/v1.0.3',
-        allAssets: [],
-        checkedAt: Date.now(),
-      });
-
-      // Call startup
-      await (portal as any).initDesktopStartup();
-
-      // Must NOT be updating
-      expect(portal.isSteamUpdating).toBe(false);
-      // If no session, desktopStage is auth; if session exists, desktopStage is main
-      expect(['auth', 'main']).toContain(portal.desktopStage);
-      expect(doc.getElementById('steam-dialog-window') || doc.querySelector('.steam-dialog-window')).toBeNull();
-    });
-
-    it('checks for an available update without starting the native installer', async () => {
-      const { doc } = setupMockDom();
-      doc.body.innerHTML = '<div id="app"></div>';
+      const focusDownload = vi.fn();
+      const getElementById = doc.getElementById;
+      doc.getElementById = (id: string) => {
+        const element = getElementById(id);
+        if (element && id === 'btn-update-now') element.focus = focusDownload;
+        return element;
+      };
       const portal = new MeCraftsPortal();
       portal.forceDesktopMode = true;
       vi.spyOn((portal as any).bridge, 'isTauri').mockReturnValue(true);
-      const updater = await import('../src/launcher-updater');
-      const run = vi.mocked(updater.runLauncherUpdate);
-      const check = vi.spyOn(portal as any, 'checkForUpdates').mockResolvedValue(undefined);
-
-      await (portal as any).checkLauncherUpdate();
-
-      expect(check).toHaveBeenCalledWith(true);
-      expect(run).not.toHaveBeenCalled();
-      run.mockReset();
-    });
-
-    it('keeps Launcher usable when the manual update check fails', async () => {
-      const { doc } = setupMockDom();
-      doc.body.innerHTML = '<div id="app"></div>';
-      const portal = new MeCraftsPortal();
-      portal.forceDesktopMode = true;
-      vi.spyOn((portal as any).bridge, 'isTauri').mockReturnValue(true);
-      const updater = await import('../src/launcher-updater');
-      const run = vi.mocked(updater.runLauncherUpdate);
-      vi.spyOn(portal as any, 'checkForUpdates').mockImplementationOnce(async () => {
-        (portal as any).updateLauncherStatus('error');
-      });
-
-      await (portal as any).checkLauncherUpdate();
-
-      expect((portal as any).launcherUpdateState).toBe('error');
-      expect(run).not.toHaveBeenCalled();
-      run.mockReset();
-    });
-
-    it('opens the workstation and checks for a manual update on startup', async () => {
-      const { doc } = setupMockDom();
-      doc.body.innerHTML = '<div id="app"></div>';
-      const portal = new MeCraftsPortal();
-      portal.forceDesktopMode = true;
-      vi.spyOn((portal as any).bridge, 'isTauri').mockReturnValue(true);
+      const install = vi.spyOn((portal as any).bridge, 'applyLauncherUpdate');
       const enter = vi.spyOn(portal, 'enterMainWorkstation').mockResolvedValue(undefined);
       const library = vi.spyOn(portal as any, 'loadMeDocLibrary').mockResolvedValue(undefined);
-      const updater = await import('../src/launcher-updater');
-      vi.mocked(updater.takeLauncherUpdateResult).mockResolvedValueOnce(null);
-      const check = vi.spyOn(portal as any, 'checkForUpdates').mockResolvedValue(undefined);
+      const launcher = structuredClone(registry.products.find(product => product.id === 'mecraft')!);
+      const installer = launcher.channels.find(channel => channel.type === 'windows-exe')!;
+      installer.version = '1.15';
+      installer.releaseTag = '1.15';
+      installer.url = 'https://github.com/methastrategy/meCraft/releases/download/1.15/meCraft_1.15_x64-setup.exe';
+      let respond!: (response: Response) => void;
+      const fetchCatalog = vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+        new Promise<Response>(resolve => { respond = resolve; }),
+      );
+      try {
+        await (portal as any).initDesktopStartup();
+        expect(enter).toHaveBeenCalledOnce();
+        expect(library).toHaveBeenCalledOnce();
+        expect(fetchCatalog).not.toHaveBeenCalled();
 
-      await (portal as any).initDesktopStartup();
+        const pending = (portal as any).checkLauncherUpdate();
+        expect((portal as any).launcherUpdateState).toBe('checking');
+        await (portal as any).checkLauncherUpdate();
+        expect(fetchCatalog).toHaveBeenCalledExactlyOnceWith(
+          'https://mecrafts.vercel.app/catalog/v2.json',
+          expect.objectContaining({ cache: 'no-store' }),
+        );
+        respond(Response.json({ schemaVersion: 2, products: [launcher] }));
+        await pending;
 
-      expect(enter).toHaveBeenCalledOnce();
-      expect(library).toHaveBeenCalledOnce();
-      expect(check).toHaveBeenCalledOnce();
-      expect(vi.mocked(updater.runLauncherUpdate)).not.toHaveBeenCalled();
-      check.mockReset();
+        expect((portal as any).launcherUpdateState).toBe('available');
+        expect(doc.getElementById('btn-update-now')?.getAttribute('href')).toBe('https://mecrafts.vercel.app/downloads/');
+        expect(focusDownload).toHaveBeenCalledOnce();
+        expect(install).not.toHaveBeenCalled();
+        expect(vi.mocked((await import('../src/launcher-updater')).runLauncherUpdate)).not.toHaveBeenCalled();
+      } finally {
+        fetchCatalog.mockRestore();
+      }
     });
 
-    it('does not start a second manual check while one is pending', async () => {
+    it('compares older installers numerically and reports an offline catalog as an error', async () => {
       const { doc } = setupMockDom();
       doc.body.innerHTML = '<div id="app"></div>';
       const portal = new MeCraftsPortal();
       portal.forceDesktopMode = true;
-      vi.spyOn((portal as any).bridge, 'isTauri').mockReturnValue(true);
-      vi.spyOn(portal, 'enterMainWorkstation').mockResolvedValue(undefined);
-      vi.spyOn(portal as any, 'loadMeDocLibrary').mockResolvedValue(undefined);
-      const updater = await import('../src/launcher-updater');
-      let finish: () => void = () => {};
-      const check = vi.spyOn(portal as any, 'checkForUpdates').mockImplementationOnce(() => new Promise<void>(resolve => {
-        finish = resolve;
-      }));
-
-      const startup = (portal as any).initDesktopStartup();
-      await vi.waitFor(() => expect(check).toHaveBeenCalledOnce());
-      await (portal as any).checkLauncherUpdate();
-      expect(check).toHaveBeenCalledTimes(2);
-      finish();
-      await startup;
-      expect(vi.mocked(updater.runLauncherUpdate)).not.toHaveBeenCalled();
+      const fetchCatalog = vi.spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(Response.json({ schemaVersion: 2, products: registry.products }))
+        .mockRejectedValueOnce(new Error('Offline'));
+      try {
+        expect(await checkLauncherDownload('1.14.0')).toEqual({
+          currentVersion: '1.14.0',
+          latestVersion: '1.0.13',
+          hasUpdate: false,
+        });
+        await (portal as any).checkLauncherUpdate();
+        expect((portal as any).launcherUpdateState).toBe('error');
+        expect(doc.getElementById('update-modal-overlay')).toBeNull();
+      } finally {
+        fetchCatalog.mockRestore();
+      }
     });
 
     it('reports rollback and does not retry automatically after a failed installation', async () => {
