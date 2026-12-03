@@ -195,8 +195,6 @@ npm test
 # Typecheck across all 19 workspaces (0 errors)
 npm run typecheck
 
-# Sync standalone studio mirror repositories
-npm run sync:repos
 ```
 
 ### Local Development
