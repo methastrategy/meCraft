@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
+import { stageWebArtifacts } from './web-artifacts.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,14 +15,24 @@ console.log('[build-web] Starting unified meCraft multi-app web build...');
 console.log('[build-web] Validating and building catalog/v2.json and catalog/v1.json...');
 execSync('node scripts/build-catalog.js', { cwd: rootDir, stdio: 'inherit' });
 
-// 0.1 Prepare launcher auto-updater feed
-console.log('[build-web] Ensuring launcher auto-updater feed...');
-execSync('node scripts/generate-launcher-update-manifest.mjs', { cwd: rootDir, stdio: 'inherit' });
+const lockPath = path.join(rootDir, 'catalog', 'web-artifacts.lock.json');
+const useArtifacts = process.argv.includes('--artifacts') || (process.env.VERCEL_ENV === 'preview' && fs.existsSync(lockPath));
+const artifactDir = useArtifacts ? fs.mkdtempSync(path.join(os.tmpdir(), 'mecraft-web-')) : undefined;
+const sourceDist = id => useArtifacts
+  ? path.join(artifactDir, id)
+  : path.join(rootDir, 'apps', id === 'launcher' ? 'mecraft-launcher' : id, 'dist');
 
-// 1. Run workspace builds
-console.log('[build-web] Building all workspaces with npm run build:all...');
-execSync('npm run build:all', { cwd: rootDir, stdio: 'inherit' });
-
+try {
+  if (useArtifacts) {
+    for (const file of ['stable.json', 'stable.json.sig']) {
+      fs.accessSync(path.join(rootDir, 'public', 'updates', 'launcher', file));
+    }
+    await stageWebArtifacts(lockPath, artifactDir);
+  } else {
+    console.log('[build-web] Preparing updater feed and building workspaces...');
+    execSync('node scripts/generate-launcher-update-manifest.mjs', { cwd: rootDir, stdio: 'inherit' });
+    execSync('npm run build:all', { cwd: rootDir, stdio: 'inherit' });
+  }
 // 2. Prepare root dist directory
 const distDir = path.join(rootDir, 'dist');
 if (fs.existsSync(distDir)) {
@@ -43,6 +55,7 @@ if (fs.existsSync(distDir)) {
 // Helper to copy directory recursively with Windows EBUSY retry
 function copyDir(src, dest) {
   if (!fs.existsSync(src)) {
+    if (useArtifacts) throw new Error(`Required web source is missing: ${src}`);
     console.warn(`[build-web] Warning: Source directory ${src} does not exist.`);
     return;
   }
@@ -62,6 +75,7 @@ function copyDir(src, dest) {
           break;
         } catch (err) {
           if (attempt === 4) {
+            if (useArtifacts) throw err;
             console.warn(`[build-web] Non-fatal copy error for ${destPath}: ${err.message}`);
           } else {
             try {
@@ -79,23 +93,23 @@ function copyDir(src, dest) {
 // 3. Assemble distribution:
 // Root (/) -> meCraft Launcher Web Portal
 console.log('[build-web] Assembling root portal from apps/mecraft-launcher/dist...');
-copyDir(path.join(rootDir, 'apps/mecraft-launcher/dist'), distDir);
+copyDir(sourceDist('launcher'), distDir);
 
 // Subpath (/mepdf) -> mePDF Studio
 console.log('[build-web] Assembling mePDF Studio into dist/mepdf...');
-copyDir(path.join(rootDir, 'apps/mepdf/dist'), path.join(distDir, 'mepdf'));
+copyDir(sourceDist('mepdf'), path.join(distDir, 'mepdf'));
 
 // Subpath (/mephoto) -> mePhoto Studio
 console.log('[build-web] Assembling mePhoto Studio into dist/mephoto...');
-copyDir(path.join(rootDir, 'apps/mephoto/dist'), path.join(distDir, 'mephoto'));
+copyDir(sourceDist('mephoto'), path.join(distDir, 'mephoto'));
 
 // Subpath (/medrop) -> meDrop Radial Converter
 console.log('[build-web] Assembling meDrop Radial Converter into dist/medrop...');
-copyDir(path.join(rootDir, 'apps/medrop/dist'), path.join(distDir, 'medrop'));
+copyDir(sourceDist('medrop'), path.join(distDir, 'medrop'));
 
 // Subpath (/medocs) -> meDocs Studio (+ /medoc backward-compatible redirect)
 console.log('[build-web] Assembling meDocs Studio into dist/medocs...');
-copyDir(path.join(rootDir, 'apps/medocs/dist'), path.join(distDir, 'medocs'));
+copyDir(sourceDist('medocs'), path.join(distDir, 'medocs'));
 const legacyMedocDir = path.join(distDir, 'medoc');
 fs.mkdirSync(legacyMedocDir, { recursive: true });
 fs.writeFileSync(
@@ -106,7 +120,7 @@ fs.writeFileSync(
 
 // Subpath (/meide) -> meIDE Studio
 console.log('[build-web] Assembling meIDE Studio into dist/meide...');
-copyDir(path.join(rootDir, 'apps/meide/dist'), path.join(distDir, 'meide'));
+copyDir(sourceDist('meide'), path.join(distDir, 'meide'));
 
 // Assemble 9 creative & document studios with standalone dist builds
 const studioApps = [
@@ -122,7 +136,7 @@ const studioApps = [
 ];
 
 for (const studio of studioApps) {
-  const appDist = path.join(rootDir, `apps/${studio}/dist`);
+  const appDist = sourceDist(studio);
   if (fs.existsSync(appDist)) {
     console.log(`[build-web] Assembling standalone ${studio} Studio into dist/${studio}...`);
     copyDir(appDist, path.join(distDir, studio));
@@ -199,3 +213,6 @@ console.log(`  - /mephoto/ -> mePhoto Studio (${fs.existsSync(path.join(distDir,
 console.log(`  - /medrop/  -> meDrop Radial Converter (${fs.existsSync(path.join(distDir, 'medrop/index.html')) ? 'OK' : 'MISSING'})`);
 console.log(`  - /medocs/  -> meDocs Studio (${fs.existsSync(path.join(distDir, 'medocs/index.html')) ? 'OK' : 'MISSING'})`);
 console.log('[build-web] Done! Ready for Vercel deployment.');
+} finally {
+  if (artifactDir) fs.rmSync(artifactDir, { recursive: true, force: true });
+}

@@ -33,6 +33,7 @@
     "build:catalog": "node scripts/build-catalog.js",
     "build:updater-feed": "node scripts/generate-launcher-update-manifest.mjs",
     "build:web": "node scripts/build-web.js",
+    "build:web:artifacts": "node scripts/build-web.js --artifacts",
     "build:all": "npm run build --workspaces --if-present",
     "build:medocs": "npm run build --workspace=@mecraft/medocs -- --mode standalone",
     "generate:bitmaps": "node scripts/generate-installer-bitmaps.js",
