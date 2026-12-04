@@ -160,8 +160,6 @@ fs.writeFileSync(
   launcherHtml
     .replace('</head>', `    <link rel="privacy-policy" href="/privacy/">
     <style>
-      .site-privacy-link { display: none; }
-      #app:has(.portal-footer) + .site-privacy-link { display: block; }
       .site-privacy-link { padding: 12px 24px; text-align: center; background: #10151f; color: #b9d2ff; }
       .site-privacy-link a { text-decoration: underline; text-underline-offset: .22em; }
     </style>
