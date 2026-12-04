@@ -1564,6 +1564,12 @@ code, pre, kbd, samp, .font-mono, [class*="version"], [class*="hash"], [class*="
   line-height: 1.5;
 }
 
+.auth-privacy-policy {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
 /* ── User Profile Pill in Header ───────────────────────────────── */
 .user-profile-pill {
   display: inline-flex;

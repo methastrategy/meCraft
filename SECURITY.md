@@ -1,20 +1,6 @@
-# Security & Privacy Policy — meCraft
+# Security Policy — meCraft
 
-## 🛡️ 100% In-Browser Privacy Guarantee
-
-meCraft is architected from the ground up as a private-by-design, client-side engineering ecosystem:
-
-1. **Zero-Server-Upload Invariant:**
-   - All document operations (merging, splitting, compressing, encrypting, and rendering) execute entirely inside your local device's memory and browser sandbox (CPU/GPU, Web Workers, WebAssembly).
-   - Document bytes, page images, and text content are **never** transmitted to remote servers.
-
-2. **Offline-First Resilience:**
-   - Both the Web Progressive Web App (PWA) and the Windows Desktop binary operate fully offline without an internet connection.
-
-3. **No Hidden Telemetry:**
-   - We do not log, track, or collect any personal identifiable information (PII), document filenames, or document contents.
-
----
+The [meCraft Privacy Policy](https://mecrafts.vercel.app/privacy/) explains how local tools, optional sign-in, and online services handle data.
 
 ## 🔒 Reporting a Vulnerability
 

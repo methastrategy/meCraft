@@ -34,8 +34,11 @@ jobs:
         run: |
           set -euo pipefail
           test ! -e apps
-          for route in index.html auth/index.html desktop-auth/index.html downloads/index.html medoc/index.html apps/medoc/index.html catalog/v1.json catalog/v2.json; do
+          for route in index.html auth/index.html desktop-auth/index.html downloads/index.html privacy/index.html medoc/index.html apps/medoc/index.html catalog/v1.json catalog/v2.json; do
             test -s "dist/$route"
+          done
+          for page in index.html downloads.html downloads/index.html; do
+            grep -Fq '<a href="/privacy/">' "dist/$page"
           done
           for file in stable.json stable.json.sig; do
             cmp "public/updates/launcher/$file" "dist/updates/launcher/$file"
