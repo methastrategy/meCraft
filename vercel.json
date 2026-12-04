@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm install --ignore-scripts",
+  "installCommand": "npm ci --workspaces=false --ignore-scripts",
   "buildCommand": "node scripts/build-web.js",
   "outputDirectory": "dist",
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- apps/ packages/ public/ catalog/ scripts/build-web.js scripts/web-artifacts.js scripts/build-catalog.js scripts/generate-downloads-portal.js scripts/generate-launcher-update-manifest.mjs package.json vercel.json",
