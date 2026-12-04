@@ -6,7 +6,11 @@ on:
       - 'catalog/**'
       - 'public/**'
       - 'scripts/build-web.js'
+      - 'scripts/app-repo-map.mjs'
       - 'scripts/web-artifacts.*'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vercel.json'
       - '.github/workflows/verify-artifact-portal.yml'
 
 permissions:
@@ -29,8 +33,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --workspaces=false --ignore-scripts
-      - run: npm run build:web:artifacts
-      - name: Verify routes and stable updater copy
+      - name: Build using Production settings
+        env:
+          VERCEL: '1'
+          VERCEL_ENV: production
+        run: npm run build:web
+      - name: Verify routes, installer and stable updater copy
         run: |
           set -euo pipefail
           test ! -e apps
@@ -43,3 +51,17 @@ jobs:
           for file in stable.json stable.json.sig; do
             cmp "public/updates/launcher/$file" "dist/updates/launcher/$file"
           done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+
+          const catalog = JSON.parse(readFileSync('dist/catalog/v2.json', 'utf8'));
+          const windows = catalog.products.find(product => product.id === 'mecraft')
+            .channels.find(channel => channel.platform === 'windows');
+          assert.equal(windows.manualOnly, true);
+          for (const file of ['dist/downloads.html', 'dist/downloads/index.html']) {
+            const downloads = readFileSync(file, 'utf8');
+            assert.ok(downloads.includes(windows.url), file);
+            assert.ok(downloads.includes(windows.sha256), file);
+          }
+          JS

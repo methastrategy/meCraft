@@ -16,7 +16,8 @@ console.log('[build-web] Validating and building catalog/v2.json and catalog/v1.
 execSync('node scripts/build-catalog.js', { cwd: rootDir, stdio: 'inherit' });
 
 const lockPath = path.join(rootDir, 'catalog', 'web-artifacts.lock.json');
-const useArtifacts = process.argv.includes('--artifacts') || (process.env.VERCEL_ENV === 'preview' && fs.existsSync(lockPath));
+const vercelEnvironment = process.env.VERCEL_ENV;
+const useArtifacts = process.argv.includes('--artifacts') || vercelEnvironment === 'preview' || vercelEnvironment === 'production';
 const artifactDir = useArtifacts ? fs.mkdtempSync(path.join(os.tmpdir(), 'mecraft-web-')) : undefined;
 const sourceDist = id => useArtifacts
   ? path.join(artifactDir, id)
