@@ -53,7 +53,7 @@
 - 🎨 **[Design System Specification](docs/DESIGN_SYSTEM.md)** — Neue Klasse Luxury Dark Studio, OKLCH Tokens, Thai-Latin Typography
 - 🤝 **[Contributing Guidelines](CONTRIBUTING.md)** — Local Setup, Quality Gates, and Branch Conventions
 - 📝 **[Changelog](CHANGELOG.md)** — Semantic Versioning Release Notes
-- 🔒 **[Security & Privacy Policy](SECURITY.md)** — 100% In-Browser Privacy Guarantee & Vulnerability Disclosure
+- 🔒 **[Privacy Policy](https://mecrafts.vercel.app/privacy/)** · **[Report a security vulnerability](SECURITY.md)**
 - 📄 **[License (MIT)](LICENSE)** — Open Source License
 
 ---

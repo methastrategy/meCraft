@@ -58,6 +58,7 @@ const html = String.raw`<!doctype html>
     .step strong { display: block; font-size: 16px; }
     .step p { margin: 7px 0 0; color: #abb9ca; font-size: 14px; }
     footer { padding: 24px 0 40px; color: #9facbf; border-top: 1px solid #303847; font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; }
     @media (max-width: 720px) { main { padding-top: 42px; } .product { grid-template-columns: 1fr; } .product-art { min-height: 180px; grid-row: 1; } .steps { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -70,7 +71,7 @@ const html = String.raw`<!doctype html>
     <section class="product" aria-labelledby="product-title">
       <div class="product-info">
         <h2 id="product-title">meCraft สำหรับ Windows (.exe Setup)</h2>
-        <p>รองรับ Windows 10/11 แบบ 64 บิต ติดตั้งครั้งเดียวพร้อมเข้าถึงทุกสตูดิโอแบบ In-Device Privacy 100%</p>
+        <p>รองรับ Windows 10/11 แบบ 64 บิต ติดตั้งครั้งเดียวเพื่อเข้าถึงทุกสตูดิโอและเครื่องมือประมวลผลไฟล์บนเครื่อง</p>
         <span class="filename" id="release-filename">${filename}</span>
         <div class="status" id="release-status">พร้อมดาวน์โหลด · ${version}</div>
         <div>
@@ -112,7 +113,7 @@ const html = String.raw`<!doctype html>
       </div>
     </div>
   </main>
-  <footer><div class="wrap">meCraft · Official Windows Installer</div></footer>
+  <footer><div class="wrap"><span>meCraft · Official Windows Installer</span><a href="/privacy/">นโยบายความเป็นส่วนตัว</a></div></footer>
   <script>
     const status = document.getElementById('release-status');
     const button = document.getElementById('download-exe');

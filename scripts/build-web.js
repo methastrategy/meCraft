@@ -154,6 +154,22 @@ const additionalStudios = [
 
 const launcherHtmlPath = path.join(distDir, 'index.html');
 const launcherHtml = fs.readFileSync(launcherHtmlPath, 'utf-8');
+// Publish the policy link even when the Launcher bundle comes from a released artifact.
+fs.writeFileSync(
+  launcherHtmlPath,
+  launcherHtml
+    .replace('</head>', `    <link rel="privacy-policy" href="/privacy/">
+    <style>
+      .site-privacy-link { display: none; }
+      #app:has(.portal-footer) + .site-privacy-link { display: block; }
+      .site-privacy-link { padding: 12px 24px; text-align: center; background: #10151f; color: #b9d2ff; }
+      .site-privacy-link a { text-decoration: underline; text-underline-offset: .22em; }
+    </style>
+  </head>`)
+    .replace('</body>', `  <nav class="site-privacy-link" aria-label="Privacy"><a href="/privacy/">Privacy Policy <span lang="th">· นโยบายความเป็นส่วนตัว</span></a></nav>
+  </body>`),
+  'utf-8',
+);
 const rootPathedHtml = launcherHtml
   .replaceAll('src="./assets/', 'src="/assets/')
   .replaceAll('href="./assets/', 'href="/assets/')
