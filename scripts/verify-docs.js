@@ -13,69 +13,15 @@ const readmePath = path.join(rootDir, 'README.md');
 const blueprintPath = path.join(rootDir, 'docs/meCrafts-architecture.md');
 const changelogPath = path.join(rootDir, 'CHANGELOG.md');
 const contributingPath = path.join(rootDir, 'CONTRIBUTING.md');
-const appsDir = path.join(rootDir, 'apps');
 const packagesDir = path.join(rootDir, 'packages');
 
 let hasWarnings = false;
 
-// 1. Verify all apps in apps/ are referenced in docs and have README.md
-if (fs.existsSync(appsDir)) {
-  const apps = fs.readdirSync(appsDir).filter(name => fs.statSync(path.join(appsDir, name)).isDirectory());
-  const blueprintContent = fs.readFileSync(blueprintPath, 'utf-8').toLowerCase();
-  const readmeContent = fs.readFileSync(readmePath, 'utf-8');
-
-  console.log(`📦 Found ${apps.length} applications in apps/: ${apps.join(', ')}`);
-
-  const registryPath = path.join(rootDir, 'catalog', 'registry.json');
-  const registryProducts = fs.existsSync(registryPath)
-    ? new Map(JSON.parse(fs.readFileSync(registryPath, 'utf-8')).products.map(p => [p.id, p]))
-    : new Map();
-  const mirroredApps = new Set(APP_REPO_MAP.map(item => path.basename(item.appDir)));
-
-  for (const app of apps) {
-    if (!blueprintContent.includes(app)) {
-      console.warn(`⚠️ Warning: App '${app}' is missing from docs/meCrafts-architecture.md`);
-      hasWarnings = true;
-    }
-    const appReadme = path.join(appsDir, app, 'README.md');
-    if (!fs.existsSync(appReadme)) {
-      console.warn(`⚠️ Warning: App '${app}' is missing its README.md`);
-      hasWarnings = true;
-    } else {
-      // Content-level inspection of each app's README
-      const content = fs.readFileSync(appReadme, 'utf-8');
-      if (content.includes('Draft / In-Development')) {
-        console.warn(`⚠️ Warning: App '${app}' README contains stale 'Draft / In-Development' status.`);
-        hasWarnings = true;
-      }
-      if (content.includes('launched exclusively via meCraft Launcher')) {
-        console.warn(`⚠️ Warning: App '${app}' README contains stale single-distribution restriction.`);
-        hasWarnings = true;
-      }
-      if (mirroredApps.has(app)) {
-        if (!content.includes('github.com/methastrategy/meCraft')) {
-          console.warn(`⚠️ Warning: Mirrored app '${app}' README is missing monorepo build link.`);
-          hasWarnings = true;
-        }
-        const product = registryProducts.get(app);
-        if (product?.status === 'preview' && content.includes('Status: Stable')) {
-          console.warn(`⚠️ Warning: Preview app '${app}' README claims 'Status: Stable'.`);
-          hasWarnings = true;
-        }
-      }
-    }
-    if (mirroredApps.has(app) && !fs.existsSync(path.join(appsDir, app, 'LICENSE'))) {
-      console.warn(`⚠️ Warning: Mirrored app '${app}' is missing its standalone LICENSE file.`);
-      hasWarnings = true;
-    }
-  }
-
-  // 2. Check test badge format
-  const testBadgeMatch = readmeContent.match(/Tests-(\d+)\%2B%20Passing/);
-  if (testBadgeMatch) {
-    console.log(`✅ README.md Test Badge verified: ${testBadgeMatch[1]}+ passing`);
-  } else {
-    console.warn(`⚠️ Warning: Test badge in README.md could not be parsed.`);
+// Check that the contributor-facing repository list includes every publisher.
+const readmeContent = fs.readFileSync(readmePath, 'utf-8');
+for (const repo of ['methastrategy/meCraft-Launcher', ...APP_REPO_MAP.map(entry => entry.repo)]) {
+  if (!readmeContent.includes(`https://github.com/${repo}`)) {
+    console.warn(`README.md is missing the standalone repository ${repo}`);
     hasWarnings = true;
   }
 }

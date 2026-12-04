@@ -21,7 +21,6 @@
   },
   "include": [
     "packages/*/src",
-    "apps/*/src",
     "vitest.workspace.ts"
   ]
 }

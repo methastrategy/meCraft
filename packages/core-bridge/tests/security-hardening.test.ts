@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sanitizeRenderedHtml as sanitizeMedoc } from '../../../apps/medocs/src/engines/MarkdownEngine';
-import { sanitizeRenderedHtml as sanitizeMeide, renderMarkdownHtml } from '../../../apps/meide/src/main';
+import { sanitizeRenderedHtml as sanitizeMedoc } from '../../../.cache/standalone-test-apps/medocs/src/engines/MarkdownEngine';
+import { sanitizeRenderedHtml as sanitizeMeide, renderMarkdownHtml } from '../../../.cache/standalone-test-apps/meide/src/main';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = fs.realpathSync(path.resolve(__dirname, '../../..'));
-const appsDir = path.join(rootDir, 'apps');
+const appsDir = path.join(rootDir, '.cache', 'standalone-test-apps');
 
 const APPS_15 = [
   'me3d',

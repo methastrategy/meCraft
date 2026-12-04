@@ -114,27 +114,28 @@ flowchart TD
 5. **👆 Decoupled 44px Hit-Target Invariant:**
    Touch interactive targets on mobile and tablets must provide a minimum bounding hit-box of $\ge 44 \times 44\text{ px}$.
 6. **📦 Zero-Defect Monorepo Quality Gate:**
-   Every milestone requires 100% test pass rate (`npm test`, 486/486 tests across 40 test files) and zero TypeScript errors (`npm run typecheck`).
+   Run the tests and typecheck in the repository that owns the change. The portal CI also verifies the pinned web artifacts.
 
 ## 🗂️ GitHub Repository Topology (Hybrid + Mirror Sync)
 
 | Local Folder (`meCraft-HUB/`) | Monorepo Source | Dedicated GitHub Repo | Sync Mode |
 |:---|:---|:---|:---|
-| `meCraft/` | Root Monorepo (`apps/*`, `packages/*`, Vercel deploy) | [`methastrategy/meCraft`](https://github.com/methastrategy/meCraft) | Primary Monorepo & Web Host |
-| `meDocs/` | `apps/medocs` | [`methastrategy/meDocs`](https://github.com/methastrategy/meDocs) | Subtree Mirror |
-| `meIde/` | `apps/meide` | [`methastrategy/meIde`](https://github.com/methastrategy/meIde) | Subtree Mirror |
-| `mePdf/` | `apps/mepdf` | [`methastrategy/mePdf`](https://github.com/methastrategy/mePdf) | Subtree Mirror |
-| `mePhoto/` | `apps/mephoto` | [`methastrategy/mePhoto`](https://github.com/methastrategy/mePhoto) | Subtree Mirror |
-| `meDrop/` | `apps/medrop` | [`methastrategy/meDrop`](https://github.com/methastrategy/meDrop) | Subtree Mirror |
-| `meSheet/` | `apps/mesheet` | [`methastrategy/meSheet`](https://github.com/methastrategy/meSheet) | Subtree Mirror |
-| `meDeck/` | `apps/medeck` | [`methastrategy/meDeck`](https://github.com/methastrategy/meDeck) | Subtree Mirror |
-| `meVector/` | `apps/mevector` | [`methastrategy/meVector`](https://github.com/methastrategy/meVector) | Subtree Mirror |
-| `me3D/` | `apps/me3d` | [`methastrategy/me3D`](https://github.com/methastrategy/me3D) | Subtree Mirror |
-| `meAudio/` | `apps/meaudio` | [`methastrategy/meAudio`](https://github.com/methastrategy/meAudio) | Subtree Mirror |
-| `meFilm/` | `apps/mefilm` | [`methastrategy/meFilm`](https://github.com/methastrategy/meFilm) | Subtree Mirror |
-| `meLight/` | `apps/melight` | [`methastrategy/meLight`](https://github.com/methastrategy/meLight) | Subtree Mirror |
-| `meMotion/` | `apps/memotion` | [`methastrategy/meMotion`](https://github.com/methastrategy/meMotion) | Subtree Mirror |
-| `meDesign/` | `apps/medesign` | [`methastrategy/meDesign`](https://github.com/methastrategy/meDesign) | Subtree Mirror |
+| `meCraft/` | Portal, catalog, shared packages | [`methastrategy/meCraft`](https://github.com/methastrategy/meCraft) | Production web host |
+| `meCraft-Launcher/` | Windows Launcher and the portal shell | [`methastrategy/meCraft-Launcher`](https://github.com/methastrategy/meCraft-Launcher) | Standalone repository |
+| `meDocs/` | App source and builds | [`methastrategy/meDocs`](https://github.com/methastrategy/meDocs) | Standalone repository |
+| `meIde/` | App source and builds | [`methastrategy/meIde`](https://github.com/methastrategy/meIde) | Standalone repository |
+| `mePdf/` | App source and builds | [`methastrategy/mePdf`](https://github.com/methastrategy/mePdf) | Standalone repository |
+| `mePhoto/` | App source and builds | [`methastrategy/mePhoto`](https://github.com/methastrategy/mePhoto) | Standalone repository |
+| `meDrop/` | App source and builds | [`methastrategy/meDrop`](https://github.com/methastrategy/meDrop) | Standalone repository |
+| `meSheet/` | App source and builds | [`methastrategy/meSheet`](https://github.com/methastrategy/meSheet) | Standalone repository |
+| `meDeck/` | App source and builds | [`methastrategy/meDeck`](https://github.com/methastrategy/meDeck) | Standalone repository |
+| `meVector/` | App source and builds | [`methastrategy/meVector`](https://github.com/methastrategy/meVector) | Standalone repository |
+| `me3D/` | App source and builds | [`methastrategy/me3D`](https://github.com/methastrategy/me3D) | Standalone repository |
+| `meAudio/` | App source and builds | [`methastrategy/meAudio`](https://github.com/methastrategy/meAudio) | Standalone repository |
+| `meFilm/` | App source and builds | [`methastrategy/meFilm`](https://github.com/methastrategy/meFilm) | Standalone repository |
+| `meLight/` | App source and builds | [`methastrategy/meLight`](https://github.com/methastrategy/meLight) | Standalone repository |
+| `meMotion/` | App source and builds | [`methastrategy/meMotion`](https://github.com/methastrategy/meMotion) | Standalone repository |
+| `meDesign/` | App source and builds | [`methastrategy/meDesign`](https://github.com/methastrategy/meDesign) | Standalone repository |
 
 ---
 
