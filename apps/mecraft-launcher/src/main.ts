@@ -4132,6 +4132,16 @@ console.log(initializeStudio(pdfStudio));`,
     return '';
   }
 
+  private renderAuthPrivacyNotice(): string {
+    const isTh = this.lang === 'th';
+    const policyUrl = (this.bridge.isTauri() ? 'https://mecrafts.vercel.app/privacy/' : '/privacy/') + (isTh ? '' : '#english');
+    return `
+      <p class="auth-footer-terms">
+        ${isTh ? 'ใช้ข้อมูลบัญชีเพื่อยืนยันตัวตนและจัดการสิทธิ์ในแอป อ่าน' : 'We use account information to sign you in and manage app access. Read the'}
+        <a class="auth-privacy-policy" href="${policyUrl}" target="_blank" rel="noopener noreferrer">${isTh ? 'นโยบายความเป็นส่วนตัว' : 'Privacy Policy'}</a>${isTh ? '' : '.'}
+      </p>`;
+  }
+
   private renderAuthGate(): string {
     const isSignIn = this.authTab === 'signin';
     return `
@@ -4221,9 +4231,7 @@ console.log(initializeStudio(pdfStudio));`,
             </div>
           </div>
 
-          <div class="auth-footer-terms">
-            <span>${this.lang === 'en' ? 'By continuing, you agree to our 100% In-Device Privacy Policy.' : 'การเข้าใช้งานถือว่ายอมรับนโยบายความเป็นส่วนตัวในเครื่อง 100%'}</span>
-          </div>
+          ${this.renderAuthPrivacyNotice()}
         </form>
       </div>
     </div>`;
@@ -4412,6 +4420,7 @@ console.log(initializeStudio(pdfStudio));`,
             </div>
           </div>
         </form>
+        ${this.renderAuthPrivacyNotice()}
         <button type="button" class="ws-btn-subtle" id="ws-auth-back">${isTh ? 'กลับไปที่คลังโปรแกรม' : 'Back to Library'}</button>
       </div>
     </dialog>`;
@@ -4488,9 +4497,7 @@ console.log(initializeStudio(pdfStudio));`,
           </div>
         </div>
 
-        <div class="auth-footer-terms">
-          <span>${isTh ? 'การเข้าใช้งานถือว่ายอมรับนโยบายความเป็นส่วนตัวในเครื่อง 100%' : 'By continuing, you agree to our 100% In-Device Privacy Policy.'}</span>
-        </div>
+        ${this.renderAuthPrivacyNotice()}
       </div>
     </div>`;
   }
@@ -4622,9 +4629,7 @@ console.log(initializeStudio(pdfStudio));`,
           </div>
         </div>
 
-        <div class="auth-footer-terms">
-          <span>${isTh ? 'การเข้าใช้งานถือว่ายอมรับนโยบายความเป็นส่วนตัวในเครื่อง 100%' : 'By continuing, you agree to our 100% In-Device Privacy Policy.'}</span>
-        </div>
+        ${this.renderAuthPrivacyNotice()}
       </form>
     `;
   }
@@ -6804,6 +6809,15 @@ console.log(initializeStudio(pdfStudio));`,
     document.getElementById('btn-profile-signout')?.addEventListener('click', async () => {
       await this.handleSignOut();
     });
+
+    if (this.bridge.isTauri()) {
+      document.querySelectorAll<HTMLAnchorElement>('.auth-privacy-policy').forEach(link => {
+        link.onclick = event => {
+          event.preventDefault();
+          void this.bridge.openExternal(link.href);
+        };
+      });
+    }
 
     // ── Auth Modal Open / Close Triggers ──
     document.querySelectorAll('.btn-trigger-auth, #header-btn-auth, #btn-open-auth, #hero-btn-open-auth, #footer-btn-open-auth').forEach(btn => {
