@@ -17,14 +17,10 @@ flowchart TD
     Callback --> Launcher
 ```
 
-ซอร์ส Launcher และสตูดิโออยู่ใน `apps/` ของ monorepo (`methastrategy/meCraft`) เพื่อแชร์ `packages/core-bridge`, `packages/ui-tokens`, `packages/studio-shell` และ `packages/photo-core` ร่วมกัน โดยปรับแนวทาง Git เป็น **Hybrid + Mirror Sync**:
-
-- **ศูนย์กลางพัฒนา (`methastrategy/meCraft`):** เก็บซอร์ส `mecraft-launcher`, สตูดิโอทั้งชุดใน `apps/*`, แพ็กเกจแกนกลาง `packages/*`, และชุดทดสอบรวม
-- **รีโพแยกรายแอป:** แต่ละสตูดิโอใช้ GitHub repo ของตัวเองสำหรับงานพัฒนาและ CI ส่วนระบบเผยแพร่เดิมยังใช้ซอร์สใน monorepo ระหว่างการย้าย
-- **ข้อยกเว้นแอปที่ฟอร์กต่างเทคโนโลยี:** สตูดิโอที่ฟอร์กด้วยเทคโนโลยีอื่น (เช่นแผน WordCraft สำหรับ `meDocs` หรือ OpenScreen สำหรับ `meCap`) สามารถพัฒนา/build แยกเป็นแพ็กเกจของตัวเองภายใต้สัญญาการติดตั้งของ Launcher
-- **เว็บไซต์:** ใช้กลยุทธ์ **Dual-Target Vercel Deployment จาก Monorepo เดียว (Method A)**:
-  - **Hub & Suite Portal (`mecrafts.vercel.app`):** Deploy ตรงจาก `methastrategy/meCraft` ผ่าน `vercel.json` (`buildCommand: node scripts/build-web.js`, `outputDirectory: dist`) รวมพอร์ทัลกลางและ subpath สตูดิโอ (`/medocs/`, `/mepdf/`, `/mephoto/` ฯลฯ)
-  - **meDocs Standalone Web:** ตั้ง Root Directory ของโปรเจกต์ Vercel แยกเป็น `apps/medocs` และเปิด **Include source files outside of the Root Directory** เพื่อใช้ npm workspaces และแพ็กเกจร่วมใน `methastrategy/meCraft` ใช้ค่า build จาก `apps/medocs/vercel.json` และให้ Vercel ตรวจ dependency ของ monorepo เพื่อข้าม build ที่ไม่เกี่ยวข้อง ในเครื่องใช้ `npm run build:medocs` จากราก repo
+- **Portal และแค็ตตาล็อก** อยู่ใน `methastrategy/meCraft` เว็บ `mecrafts.vercel.app` โหลดไฟล์เว็บของ Launcher และสตูดิโอจาก GitHub Releases ตาม `catalog/web-artifacts.lock.json` ทั้งบน Preview และ Production
+- **Launcher และสตูดิโอ** พัฒนาและทดสอบใน GitHub repo ของแต่ละแอปตาม [รายชื่อ repo](../README.md) งาน Windows build ใช้ workflow ใน repo เจ้าของแอป
+- **meDocs Standalone Web** ที่ `medocument.vercel.app` build ตรงจาก root ของ `methastrategy/meDocs` ผ่าน `npm run build -- --mode standalone` ส่วน `/medocs/` ของเว็บรวมยังใช้ไฟล์ที่ระบุในแค็ตตาล็อกของพอร์ทัล
+- **ตัวติดตั้งและ stable feed** ใช้ปลายทางเดิม ดู [ขั้นตอนเผยแพร่และย้อนกลับ](standalone-release.md) ก่อนเปลี่ยนช่องดาวน์โหลดหรือไฟล์อัปเดต
 
 ## ผังเว็บไซต์และสิ่งที่แสดง
 

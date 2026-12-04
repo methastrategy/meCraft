@@ -11,12 +11,12 @@ Before contributing, please review our core engineering invariants:
 1. **100% In-Browser / Client-Side Privacy (Zero Server Upload):**
    All file processing (PDF parsing, compression, rendering, encryption, OCR, image deskew, binarization) MUST execute entirely on the user's device (CPU/GPU sandbox, Web Workers, Canvas, WebAssembly). Never introduce remote server processing, cloud uploads, or external analytics transmitting document bytes or user data.
 
-2. **Monorepo Architecture (Stay Monorepo):**
-   meCraft is maintained as a unified monorepo. Shared packages reside in `packages/*` and applications reside in `apps/*`. Cross-package dependencies are resolved through npm workspaces (`npm install`).
+2. **Repository Ownership:**
+   This repository owns the website, catalog, and shared packages. The Launcher and studios maintain their source and Windows workflows in the standalone repositories listed in the [README](README.md).
 
 3. **Strict Quality Gates:**
-   - **Unit & Integration Tests:** 100% test pass rate required (`npm test`, all 372+ tests across 31 suites must pass). Never relax, skip, or weaken existing test assertions.
-   - **TypeScript Typecheck:** 0 errors across all workspaces (`npm run typecheck`).
+   - **Unit & Integration Tests:** Run the full suite in the repository that owns the change.
+   - **TypeScript Typecheck:** Run `npm run typecheck` in the repository that owns the change.
    - **Clean Builds:** `npm run build` must succeed without warnings or errors.
 
 4. **Typography & Design Tokens:**
@@ -43,36 +43,18 @@ git clone https://github.com/methastrategy/meCraft.git
 cd meCraft
 
 # Install and link all workspace packages
-npm install
+npm ci
 
-# Verify your environment
-npm test            # 372+ tests must pass (31 test files)
-npm run typecheck   # 0 errors required across all 19 workspaces
+# Verify the portal and shared packages
+npm test
+npm run typecheck
 ```
 
 ### Running Applications Locally
-```bash
-# meCraft Launcher Hub (Web mode)
-npm run dev:launcher
 
-# meIDE Studio (Web mode)
-npm run dev:ide
-
-# mePDF Studio (Web mode)
-npm run dev:pdf
-
-# mePhoto Studio (Web mode)
-npm run dev:photo
-
-# meDocs Studio (Web mode)
-npm run dev --workspace=@mecraft/medocs
-
-# meSheet Studio (Web mode)
-npm run dev --workspace=@mecraft/mesheet
-
-# meDeck Studio (Web mode)
-npm run dev --workspace=@mecraft/medeck
-```
+Clone the desired application repository from the [repository list](README.md).
+Install dependencies there with `npm ci`, then run its `npm run dev` command.
+For the assembled portal, run `npm run build:web` from this repository and serve `dist/`.
 
 ---
 
@@ -99,10 +81,10 @@ Follow the [Conventional Commits](https://www.conventionalcommits.org/) format:
 Before opening a Pull Request, run the full verification gate locally:
 
 ```bash
-# 1. Run automated test suites (372+ tests across 31 suites)
+# 1. Run portal and shared package tests
 npm test
 
-# 2. Typecheck across all 19 workspaces (15 apps + 4 packages)
+# 2. Typecheck shared packages
 npm run typecheck
 
 # 3. Verify living documentation integrity (0 warnings)
@@ -118,10 +100,8 @@ npm run build
 
 ```text
 meCraft/
-├── apps/
-│   ├── mecraft-launcher/     # Desktop Ecosystem Hub & Web Portal (Tauri v2 + Vite + TS)
-│   ├── mepdf/                # Pure Client-Side PDF Engineering Studio
-│   └── mephoto/              # Document & Photo Engineering Lab
+├── catalog/               # Product registry and pinned web artifact manifest
+├── public/                # Portal pages, branding and published stable update files
 ├── packages/
 │   ├── core-bridge/          # Universal IPC, ClipBus & Catalog Engine
 │   ├── photo-core/           # 4-Point Homography, Otsu Binarizer & OCR

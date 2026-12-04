@@ -58,10 +58,10 @@ export async function checkPublication(manifestBytes, signatureBytes, fetcher = 
 
 async function main() {
   const manifestPath = process.argv[2];
-  if (!manifestPath) throw new Error('Usage: node scripts/check-launcher-publication.mjs <signed-preview.json>');
-  const repo = fileURLToPath(new URL('../', import.meta.url));
+  if (!manifestPath) throw new Error('Usage: node scripts/check-launcher-publication.mjs <signed-preview.json> [launcher-repo]');
+  const repo = resolve(process.argv[3] ?? fileURLToPath(new URL('../../meCraft-Launcher/', import.meta.url)));
   const path = resolve(manifestPath);
-  execFileSync('cargo', ['test', '--locked', '--manifest-path', 'apps/mecraft-launcher/src-tauri/Cargo.toml', '--lib', 'launcher_update::tests::checks_signed_manifest_and_rejects_tampering', '--', '--ignored'], {
+  execFileSync('cargo', ['test', '--locked', '--manifest-path', 'src-tauri/Cargo.toml', '--lib', 'launcher_update::tests::checks_signed_manifest_and_rejects_tampering', '--', '--ignored'], {
     cwd: repo, env: { ...process.env, MECRAFT_TEST_MANIFEST: path }, stdio: 'inherit',
   });
   const [manifest, signature] = await Promise.all([readFile(path), readFile(`${path}.sig`)]);
