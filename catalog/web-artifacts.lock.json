@@ -4,11 +4,11 @@
     {
       "id": "launcher",
       "repo": "methastrategy/meCraft-Launcher",
-      "tag": "web-v1.0.0",
-      "commit": "3d6dc575ff40663ed56d25021671c7dfb020a95d",
+      "tag": "web-v1.0.1",
+      "commit": "0817a1ccbf018dee2ccafef35b92aaa31dbd53a3",
       "asset": "mecraft-launcher-web.zip",
-      "size": 120062254,
-      "sha256": "80a9b1b500349bb5b31dd8258773f0c24ae435c2b354a604221e31cbd4f61758"
+      "size": 120062455,
+      "sha256": "3e4378d4ed5d553a29d48ce4638427a3e1fb4765bd89f2ed25a0b073b264b6b1"
     },
     {
       "id": "me3d",
