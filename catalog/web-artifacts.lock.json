@@ -4,11 +4,11 @@
     {
       "id": "launcher",
       "repo": "methastrategy/meCraft-Launcher",
-      "tag": "web-v1.0.1",
-      "commit": "0817a1ccbf018dee2ccafef35b92aaa31dbd53a3",
+      "tag": "web-v1.0.2",
+      "commit": "8e202010c50c165067cf34dea9765cbd1efb8deb",
       "asset": "mecraft-launcher-web.zip",
-      "size": 120062455,
-      "sha256": "3e4378d4ed5d553a29d48ce4638427a3e1fb4765bd89f2ed25a0b073b264b6b1"
+      "size": 120062466,
+      "sha256": "5031da19744c3f51fa043d74036cae268b4a24653b32a189c6f9023167fe4e45"
     },
     {
       "id": "me3d",
@@ -76,11 +76,11 @@
     {
       "id": "meide",
       "repo": "methastrategy/meIde",
-      "tag": "web-v1.0.0",
-      "commit": "024120359ae36e76d166f349cd56350970425d53",
+      "tag": "web-v1.0.1",
+      "commit": "a171afe2cf802cabac662824104feedbaf9fe282",
       "asset": "mecraft-meide-web.zip",
-      "size": 36298,
-      "sha256": "b37c98ab44a7b65b26d3da9d6866dfcbf190422997288b210c4f3f381cd77219"
+      "size": 36312,
+      "sha256": "bad7aa1c198f598d1aab3bceb2c2341dc8589104c35a15315b484c292a4e3426"
     },
     {
       "id": "melight",
