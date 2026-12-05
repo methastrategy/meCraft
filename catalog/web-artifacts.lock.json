@@ -76,11 +76,11 @@
     {
       "id": "meide",
       "repo": "methastrategy/meIde",
-      "tag": "web-v1.0.1",
-      "commit": "a171afe2cf802cabac662824104feedbaf9fe282",
+      "tag": "web-v1.0.2",
+      "commit": "5f5e5267e5a226bafbf9fa7de400bf8bf6ca8603",
       "asset": "mecraft-meide-web.zip",
-      "size": 36312,
-      "sha256": "bad7aa1c198f598d1aab3bceb2c2341dc8589104c35a15315b484c292a4e3426"
+      "size": 44890,
+      "sha256": "db3dac9a76d0a3f68bbfb9037b96a250e11c56f6b482cd4cc063dd5777dbdd0f"
     },
     {
       "id": "melight",
